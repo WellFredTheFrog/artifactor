@@ -20,6 +20,8 @@ describe("connecting", () => {
     expect(no.status).toBe(401);
     const meta = await (await fetch(no.headers.get("www-authenticate")!.match(/resource_metadata="([^"]+)"/)![1])).json();
     const as = await (await fetch(`${meta.authorization_servers[0]}/.well-known/oauth-authorization-server`)).json();
+    // ChatGPT expects an ID token from any server with an OpenID document, so there must not be one.
+    expect((await fetch(`${meta.authorization_servers[0]}/.well-known/openid-configuration`)).status).toBe(404);
     let back = "";
     const app = http.createServer((q, a) => { back = `http://x${q.url}`; a.end("All done"); }).listen(0, "127.0.0.1");
     await new Promise((ok) => app.once("listening", ok));
