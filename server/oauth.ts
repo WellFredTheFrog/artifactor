@@ -18,7 +18,10 @@ oauth.use("/oauth/*", cors());
 
 for (const p of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) oauth.get(p, (c) => c.json({ resource: RESOURCE, authorization_servers: [APP_URL], scopes_supported: SCOPES, bearer_methods_supported: ["header"], resource_name: PRODUCT }));
 const server = { issuer: APP_URL, authorization_endpoint: `${APP_URL}/authorize`, token_endpoint: `${APP_URL}/oauth/token`, registration_endpoint: `${APP_URL}/oauth/register`, revocation_endpoint: `${APP_URL}/oauth/revoke`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], scopes_supported: SCOPES, client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true };
-for (const p of ["/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"]) oauth.get(p, (c) => c.json(server));
+oauth.get("/.well-known/oauth-authorization-server", (c) => c.json(server));
+// No OpenID here: a client that finds its discovery document (ChatGPT, for one) expects an ID token and gives up without it.
+// Anything else under this path is a plain 404, not the app's own page.
+oauth.all("/.well-known/*", (c) => c.json({ error: "not_found" }, 404));
 
 const goodRedirect = (u: string) => { try { const x = new URL(u); return !x.hash && (x.protocol === "https:" || (x.protocol === "http:" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(x.hostname)) || (!/^(https?|javascript|data|file|blob|vbscript):$/.test(x.protocol) && /^[a-z][a-z0-9.+-]*:$/.test(x.protocol))); } catch { return false; } };
 oauth.post("/oauth/register", async (c) => {
