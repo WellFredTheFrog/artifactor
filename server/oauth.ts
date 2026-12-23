@@ -39,10 +39,11 @@ async function clientOf(id: string): Promise<Client | null> {
     try {
       const r = await platform().outside(url, { redirect: "error", headers: { accept: "application/json" }, signal: AbortSignal.timeout(5000) });
       const t = await r.text();
-      if (!r.ok || t.length > 10_000) return null;
+      if (!r.ok || t.length > 10_000) { console.warn("OAuth client metadata fetch failed", r.status, url.hostname); return null; }
       const d = JSON.parse(t);
+      if (d.client_id !== id || !Array.isArray(d.redirect_uris)) console.warn("OAuth client metadata invalid", url.hostname, { idMatches: d.client_id === id, hasRedirects: Array.isArray(d.redirect_uris) });
       return d.client_id === id && Array.isArray(d.redirect_uris) ? { id, name: String(d.client_name ?? url.hostname).slice(0, 80), redirects: d.redirect_uris.filter(goodRedirect), host: url.hostname } : null;
-    } catch { return null; }
+    } catch (e) { console.warn("OAuth client metadata fetch failed", url.hostname, String(e)); return null; }
   }
   const r = await one("select * from oauth_clients where id = ?", [id]);
   return r ? { id: r.id, name: r.name, redirects: JSON.parse(r.redirects) } : null;
