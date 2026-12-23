@@ -29,7 +29,10 @@ describe("connecting", () => {
     expect((await reg("http://evil.test/cb")).status).toBe(400);
     const client = await (await reg(redirect)).json();
     const verifier = randomBytes(32).toString("base64url"), challenge = createHash("sha256").update(verifier).digest("base64url");
-    const q = new URLSearchParams({ response_type: "code", client_id: client.client_id, redirect_uri: `http://127.0.0.1:${port}/callback`, code_challenge: challenge, code_challenge_method: "S256", state: "s1", resource: meta.resource });
+    const q = new URLSearchParams({ response_type: "code", client_id: client.client_id, redirect_uri: `http://127.0.0.1:${port}/callback`, code_challenge: challenge, code_challenge_method: "S256", state: "s1", resource: meta.resource, scope: "read write" });
+    const invalidScope = new URLSearchParams(q); invalidScope.set("scope", "read admin");
+    const refused = await fetch(`${r.url}/authorize?${invalidScope}`, { redirect: "manual" });
+    expect(new URL(refused.headers.get("location")!).searchParams.get("error")).toBe("invalid_scope");
     const seat = await r.open(ada, `/authorize?${q}`);
     await seat.tab.getByRole("heading", { name: "Connect Test agent?" }).waitFor();
     expect(await seat.tab.getByText("ada@example.com").count()).toBe(1);
@@ -39,6 +42,7 @@ describe("connecting", () => {
     expect(got.get("state")).toBe("s1");
     const swap = (over: object = {}) => fetch(as.token_endpoint, { method: "POST", body: new URLSearchParams({ grant_type: "authorization_code", code: got.get("code")!, client_id: client.client_id, redirect_uri: `http://127.0.0.1:${port}/callback`, code_verifier: verifier, resource: meta.resource, ...over }) });
     const t = await (await swap()).json();
+    expect(t.scope).toBe("read write");
     expect((await swap()).status).toBe(400); // a code works once
     const c = await connect(t.access_token);
     expect((await c.listTools()).tools.map((x) => x.name)).toContain("publish");

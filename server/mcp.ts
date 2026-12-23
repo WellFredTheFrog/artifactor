@@ -41,7 +41,7 @@ mcp.all("/mcp", async (c) => {
   limit(`user:${got.user.id}`, 300, 600);
   // Stateless: every request stands alone, so any instance can answer it.
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-  await serverFor(got.user, got.token.scope !== "read").connect(transport);
+  await serverFor(got.user, got.token.scope.split(/\s+/).includes("write")).connect(transport);
   return transport.handleRequest(c.req.raw);
 });
 

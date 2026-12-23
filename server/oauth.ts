@@ -63,7 +63,9 @@ oauth.get("/authorize", async (c) => {
   if (p.response_type !== "code") return back("unsupported_response_type");
   if (!p.code_challenge || p.code_challenge_method !== "S256") return back("invalid_request");
   if (p.resource && p.resource.replace(/\/$/, "") !== RESOURCE && p.resource.replace(/\/$/, "") !== APP_URL) return back("invalid_target");
-  const scope = (p.scope ?? "write").split(" ").includes("read") && !(p.scope ?? "").split(" ").includes("write") ? "read" : "write";
+  const requested = (p.scope ?? "write").trim().split(/\s+/);
+  if (requested.some((s) => !SCOPES.includes(s))) return back("invalid_scope");
+  const scope = [...new Set(requested)].join(" ");
   const u = await visitor(c);
   const ask = sign({ client_id: client.id, redirect_uri: p.redirect_uri, code_challenge: p.code_challenge, state: p.state, scope, resource: RESOURCE, name: client.name, user: u.id, exp: Date.now() + 600_000 });
   const to = new URL(p.redirect_uri), where = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(to.hostname) ? "this computer" : to.host || to.protocol;
