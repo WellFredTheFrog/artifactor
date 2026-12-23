@@ -48,7 +48,7 @@ if (o.app) conf.vars.APP_URL = `https://${host(o.app, "--app")}`;
 if (o.pages) conf.vars.CONTENT_HOST = host(o.pages, "--pages");
 if (!conf.vars.APP_URL || !conf.vars.CONTENT_HOST) die(`Two host names are needed the first time.\n\n${USAGE}`);
 const app = new URL(conf.vars.APP_URL).host, pages = conf.vars.CONTENT_HOST;
-if (app === pages || app.endsWith(`.${pages}`)) die(`--pages has to be a different domain from --app. Every page runs under ${pages}, and ${app} is inside it.`);
+if (app.endsWith(`.${pages}`)) die(`--app cannot be a page subdomain. Every page runs under ${pages}, and ${app} is inside it.`);
 const zone = o.zone ? host(o.zone, "--zone") : had?.routes?.find((r) => r.zone_name && r.pattern === `*.${pages}/*`)?.zone_name ?? pages;
 conf.routes = [{ pattern: app, custom_domain: true }, { pattern: `*.${pages}/*`, zone_name: zone }];
 if (o.name && o.name !== conf.name) { if (had) die(`This was deployed as "${had.name}". A new name would start an empty copy. If that's what you want, move ${LOCAL} away first.`); conf.name = o.name; conf.d1_databases[0].database_name = o.name; conf.r2_buckets[0].bucket_name = `${o.name}-files`; }
