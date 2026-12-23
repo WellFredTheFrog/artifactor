@@ -1,0 +1,11 @@
+{$APP_URL} {
+	reverse_proxy artifactor:4400
+}
+
+# Every page has its own subdomain here, so they share one wildcard certificate.
+*.{$CONTENT_HOST} {
+	tls {
+		dns {$DNS_PROVIDER} {$DNS_TOKEN}
+	}
+	reverse_proxy artifactor:4400
+}

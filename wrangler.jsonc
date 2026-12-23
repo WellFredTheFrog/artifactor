@@ -1,0 +1,36 @@
+// Artifactor on Cloudflare. "npm run deploy:cloudflare" fills in your two addresses and deploys.
+// D1 and R2 need no ids: Wrangler makes them on the first deploy.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "artifactor",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-11-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // These are plain files, served without running anything. Everything else goes through the Worker.
+    "run_worker_first": ["/*", "!/app/*", "!/fonts/*", "!/showcase/*"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "artifactor" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "artifactor-files" }],
+  "durable_objects": { "bindings": [{ "name": "PAGES", "class_name": "PageRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PageRoom"] }],
+  // Leave this out and pages are still published, but not proofed.
+  "browser": { "binding": "BROWSER" },
+  "ratelimits": [{ "name": "SLOW", "namespace_id": "4400", "simple": { "limit": 20, "period": 60 } }],
+  "triggers": { "crons": ["17 * * * *"] },
+  // Runs the Worker near the database instead of near the visitor, when that's faster.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "vars": {
+    "NODE_ENV": "production",
+    "PROOFS_AT_ONCE": "8",
+    // A Worker has 128 MB of memory, and a request is read whole.
+    "MAX_FILE_MB": "24",
+    "MAX_PUBLISH_MB": "24"
+  },
+  "dev": { "port": 8787 }
+}

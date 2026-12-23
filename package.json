@@ -1,0 +1,62 @@
+{
+  "name": "artifactor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A public home for the pages agents make: published, proofed, on-brand, alive.",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "artifactor": "./cli/artifactor.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "NODE_ENV=production node dist/server/index.js",
+    "deploy:cloudflare": "node scripts/deploy-cloudflare.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "test:cloudflare": "ON=cloudflare vitest run --exclude test/unit.test.ts",
+    "seed": "node scripts/seed.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "aws4fetch": "^1.0.20",
+    "css-tree": "^3.2.1",
+    "fflate": "^0.8.4",
+    "hono": "^4.13.23",
+    "marked": "^18.4.0",
+    "node-diff3": "^4.0.0",
+    "nodemailer": "^10.6.4",
+    "parse5": "^8.1.1",
+    "playwright-core": "^1.65.2",
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "undici": "^8.14.1",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/playwright": "^1.4.0",
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@types/css-tree": "^3.2.0",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

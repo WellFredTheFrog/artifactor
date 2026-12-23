@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the line is always long</title>
+<meta name="description" content="Run a one-person deli counter and find out what the last ten percent of busy really costs.">
+<script type="application/json" id="artifactor">{"tweaks":[{"var":"--accent","label":"Ticket red","type":"color","value":"#d6232f"}]}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Libre+Franklin:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--surface:#eef3f4;--ink:#14232a;--muted:#54666e;--line:#cfdadd;--accent:#d6232f;--on-accent:#fff;--wall:#dfeceb;--tile:#cddfde;--steel:#9fb1b6;--font-display:"Saira Condensed",sans-serif;--font-body:"Libre Franklin",system-ui,sans-serif;--radius:4px}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10191d;--surface:#1a272c;--ink:#eef5f5;--muted:#9fb2b8;--line:#2f4148;--accent:#ff5a60;--on-accent:#1d0507;--wall:#1b2a2e;--tile:#24373c;--steel:#4f646b}}
+:root[data-theme=dark]{--bg:#10191d;--surface:#1a272c;--ink:#eef5f5;--muted:#9fb2b8;--line:#2f4148;--accent:#ff5a60;--on-accent:#1d0507;--wall:#1b2a2e;--tile:#24373c;--steel:#4f646b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 var(--font-body)}h1,h2,p,figure{margin:0}.in{max-width:1180px;margin:0 auto;padding-inline:clamp(20px,5vw,56px)}
+.shop{background:repeating-linear-gradient(var(--tile) 0 2px,#0000 2px 58px),repeating-linear-gradient(90deg,var(--tile) 0 2px,#0000 2px 58px),var(--wall)}
+.sign{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 48px;align-items:start;padding-block:clamp(26px,4vw,52px) 10px}h1{font:800 clamp(48px,8.4vw,122px)/.84 var(--font-display);letter-spacing:-.02em;text-transform:uppercase;max-width:9ch}
+.now{background:#14181a;color:#ff5147;border-radius:8px;padding:12px 20px 14px;text-align:center;font:800 clamp(64px,8.500vw,120px)/.86 var(--font-display);font-variant-numeric:tabular-nums;box-shadow:0 0 0 5px var(--steel);min-width:1.95em;margin:5px}.now small{display:block;font:600 16px/1.3 var(--font-body);color:#f3f5f5;margin-bottom:10px}
+#floor{display:block;width:100%;height:clamp(230px,30vw,330px);position:relative;pointer-events:none}@media(min-width:900px){#floor{margin-top:-170px}}
+.board{background:var(--ink);color:var(--bg)}.board .in{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:16px 48px;padding-block:20px;align-items:end}.board label,.stat span{font-weight:600;font-size:16px;display:block}.board input{width:100%;height:36px;margin:2px 0 0;accent-color:var(--accent)}.stat b{display:block;font:800 clamp(38px,4.4vw,60px)/1 var(--font-display);font-variant-numeric:tabular-nums}.stat small{font-size:15px;opacity:.8}
+.tell{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px 72px;padding-block:clamp(56px,8vw,112px);align-items:center}h2{font:800 clamp(34px,4.6vw,62px)/.94 var(--font-display);letter-spacing:-.012em;text-wrap:balance;margin-bottom:18px}.tell p+p{margin-top:14px}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{font:600 15px var(--font-body);fill:var(--muted)}.k{color:var(--accent);font-weight:700}
+.try{background:var(--surface);padding-block:clamp(48px,7vw,96px)}.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:26px 0 0}.opts button{display:grid;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:var(--radius);padding:16px 18px;cursor:pointer;min-height:96px;align-content:start}.opts button:hover{border-color:var(--ink)}.opts b{font:800 27px/1 var(--font-display)}.opts button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.opts em{font-style:normal;font-weight:700;color:var(--accent);visibility:hidden}.shown em{visibility:visible}.try p{max-width:62ch}#ans{margin-top:22px;min-height:3.2em}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+footer{color:var(--muted);font-size:15.5px;padding-block:26px 46px}
+@media(max-width:780px){.sign{gap:12px}.now{padding:8px 12px 10px;font-size:60px}.now small{font-size:14px}h1{font-size:15.500vw}.board .in{grid-template-columns:1fr 1fr}.board .in>:first-child{grid-column:1/-1}.tell,.opts{grid-template-columns:1fr}svg text{font-size:26px}}
+</style>
+</head>
+<body>
+<section class="shop"><div class="in sign"><h1>Why the line is always long</h1><div class="now"><small>Now serving</small><span id="no">41</span></div></div><canvas id="floor" role="img" aria-label="Customers waiting at a deli counter with one person serving"></canvas></section>
+<section class="board"><div class="in"><div><label for="busy">How busy is the counter? <span id="bv"></span></label><input id="busy" type="range" min="40" max="97" value="85"></div><div class="stat"><span>Waiting now</span><b id="q">0</b></div><div class="stat"><span>Usual wait at this pace</span><b id="w">0</b></div></div></section>
+<section class="in tell"><div><h2>The last ten percent costs the most</h2><p>Serving someone takes two minutes on average, and people arrive when they please. At <span class="k" id="t1"></span> busy, the usual wait is <span class="k" id="t2"></span>.</p><p>Nothing breaks at 100%. The line simply stops having spare moments in which to recover from a bad five minutes, so every bad five minutes stays.</p></div><svg id="curve" viewBox="0 0 640 400" role="img" aria-label="Average wait against how busy the counter is"></svg></section>
+<section class="try"><div class="in" id="try"><h2>The counter is 90% busy. What helps most?</h2><p>People wait 18 minutes on average. You can afford one change. Which leaves the shortest wait?</p><div class="opts" id="opts"></div><p id="ans" role="status"></p></div></section>
+<footer class="in"><p>The figures assume one queue, arrivals at random, and serving times that vary the way they do when most orders are quick and a few are not. The people above are simulated live from the same assumptions, so what you see will wander around the average.</p></footer>
+<script>
+const $=i=>document.getElementById(i),S=2,wait=r=>S*r/(1-r),mins=m=>m<1?"under a minute":m<59.5?`${Math.round(m)} minute${Math.round(m)===1?"":"s"}`:`${(m/60).toFixed(1)} hours`;
+let rho=.85;const cv=$("floor"),g=cv.getContext("2d"),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const COAT=["#2d6a8f","#e0a526","#4d8157","#a14a6b","#d9693c","#5b5f97","#7a9e9f","#b8543f"],SKIN=["#f2c9a8","#c98d63","#8a5a3c","#e8b38c","#5f3f2d"],HAIR=["#2b211d","#6b4423","#c9a15a","#8d8d92","#a5482c"];
+let people=[],leaving=[],num=41,next=0,serve=0,t=0;const ex=m=>-Math.log(1-Math.random())*m;
+const person=x=>({x,c:COAT[Math.random()*8|0],s:SKIN[Math.random()*5|0],h:HAIR[Math.random()*5|0],k:.86+Math.random()*.24,bag:Math.random()>.5,hat:Math.random()>.8,ph:Math.random()*6});
+function warm(){people=[];const n=Math.min(40,Math.round(rho/(1-rho)));for(let i=0;i<n;i++)people.push(person(null));serve=ex(S);next=ex(S/rho)}
+function step(dt){next-=dt;if(next<0){if(people.length<200)people.push(person(null));next=ex(S/rho)}if(people.length){serve-=dt;if(serve<0){leaving.push(people.shift());num=num%99+1;serve=ex(S)}}}
+function guy(p,x,y,u,walk){g.save();g.translate(x,y);g.scale(p.k,p.k);const b=walk?Math.sin(t*9+p.ph)*u*.05:0;g.fillStyle="#22313a";g.fillRect(-u*.2,-u*.55,u*.15,u*.55+b);g.fillRect(u*.05,-u*.55,u*.15,u*.55-b);g.fillStyle=p.c;g.beginPath();g.roundRect(-u*.3,-u*1.42,u*.6,u*.95,[u*.24,u*.24,u*.06,u*.06]);g.fill();g.fillStyle=p.s;g.beginPath();g.arc(0,-u*1.66,u*.22,0,7);g.fill();g.fillStyle=p.h;g.beginPath();g.arc(0,-u*1.7,u*.225,Math.PI*.95,Math.PI*2.05);g.fill();if(p.hat){g.fillStyle=p.c;g.fillRect(-u*.3,-u*1.86,u*.6,u*.08);g.fillRect(-u*.2,-u*2.05,u*.4,u*.22)}if(p.bag){g.fillStyle="#f3efe4";g.fillRect(u*.22,-u*.86,u*.3,u*.36)}g.restore()}
+function draw(dt){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,css=getComputedStyle(document.documentElement),v=n=>css.getPropertyValue(n).trim();if(cv.width!==Math.round(r.width*k)){cv.width=r.width*k;cv.height=r.height*k}g.setTransform(k,0,0,k,0,0);const W=r.width,H=r.height,u=H*.27,fl=H*.94,edge=Math.max(20,(W-1180)/2+Math.min(56,W*.05)),cx=W-edge-u*2.4;g.clearRect(0,0,W,H);
+g.fillStyle=v("--steel");g.fillRect(0,fl,W,H-fl);
+// lamps and sausages over the counter
+g.strokeStyle=v("--steel");g.lineWidth=3;g.beginPath();g.moveTo(cx-u*.3,H*.06);g.lineTo(W,H*.06);g.stroke();for(let i=0;i<9;i++){const x=cx+i*u*.34;if(x>W)break;g.lineWidth=2;g.beginPath();g.moveTo(x,H*.06);g.lineTo(x,H*.12);g.stroke();g.fillStyle=i%3===1?"#b8543f":i%3===2?"#e0a526":"#8c3b32";g.beginPath();g.roundRect(x-u*.09,H*.12,u*.18,u*(i%3===1?.62:.4),u*.09);g.fill()}
+guy({c:"#fdfdfb",s:"#c98d63",h:"#2b211d",k:1.04,ph:0},cx+u*1.25,fl-u*.18+(people.length&&!still?Math.sin(t*7)*u*.03:0),u);
+g.fillStyle="#f8fafa";g.beginPath();g.roundRect(cx,fl-u*.98,W-cx+20,u*.98,[u*.12,0,0,0]);g.fill();g.fillStyle="#b9dbe6";g.fillRect(cx+u*.14,fl-u*.8,W-cx,u*.34);["#d9573f","#f2c14e","#e9a0a0","#7fae4e","#c9702f"].forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.ellipse(cx+u*(.42+i*.56),fl-u*.5,u*.2,u*.12,0,Math.PI,0);g.fill()});g.fillStyle=v("--accent");g.fillRect(cx,fl-u*.36,W-cx+20,u*.36);
+const gap=Math.min(u*.78,(cx-edge*.4)/Math.max(8,people.length+1));for(let i=people.length-1;i>=0;i--){const p=people[i],to=cx-u*.5-i*gap;p.x??=t<.1?to:-u;const d=to-p.x;p.x+=Math.abs(d)<1?d:d*Math.min(1,dt*3.5);guy(p,p.x,fl+2,u,Math.abs(d)>3&&!still)}
+for(const p of leaving){p.o=(p.o??1)-dt*.7;p.y=(p.y??0)+dt*u*.5;p.x-=dt*u*1.2;g.globalAlpha=Math.max(0,p.o);guy(p,p.x,fl+2+p.y*.2,u,true);g.globalAlpha=1}leaving=leaving.filter(p=>p.o>0);
+$("q").textContent=people.length;$("no").textContent=String(num).padStart(2,"0")}
+let last=0;function frame(n){const dt=Math.min(.05,(n-last)/1000||.016);last=n;t+=dt;step(dt*2.2);draw(dt);if(!still)requestAnimationFrame(frame)}
+function curve(){const W=640,H=400,x=r=>46+(r-.4)/.6*(W-66),y=m=>H-40-Math.min(m,66)/66*(H-64);let s="";for(const m of[0,20,40,60])s+=`<line x1="46" x2="${W-20}" y1="${y(m)}" y2="${y(m)}" stroke="var(--line)"/><text x="38" y="${y(m)+5}" text-anchor="end">${m}</text>`;for(const r of[.5,.6,.7,.8,.9,1])s+=`<text x="${x(r)}" y="${H-12}" text-anchor="middle">${r*100}%</text>`;let p="";for(let r=.4;r<.9706;r+=.002)p+=(p?"L":"M")+x(r).toFixed(1)+" "+y(wait(r)).toFixed(1);
+s+=`<text x="46" y="14">minutes waiting</text><rect x="${x(.9)}" y="24" width="${x(1)-x(.9)}" height="${H-64}" fill="var(--accent)" opacity=".09"/><path d="${p}" fill="none" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><line x1="${x(rho)}" x2="${x(rho)}" y1="${y(0)}" y2="${y(wait(rho))}" stroke="var(--accent)" stroke-width="2.500"/><circle cx="${x(rho)}" cy="${y(wait(rho))}" r="9" fill="var(--accent)" stroke="var(--bg)" stroke-width="3"/>`;$("curve").innerHTML=s}
+function set(v){rho=v/100;$("bv").textContent=v+"%";$("w").textContent=mins(wait(rho)).replace(" minutes"," min").replace(" minute"," min").replace("under a","<1");$("t1").textContent=v+"%";$("t2").textContent=mins(wait(rho));curve()}
+$("busy").oninput=e=>set(+e.target.value);
+const O=[["Work 10% faster","Two minutes a customer becomes 1 minute 48.",S*.9*(.81/(1-.81))],["Make every order take the same time","Still two minutes, but no surprises.",9],["Send one customer in ten next door","Serve 10% fewer people.",S*.81/(1-.81)]];
+$("opts").innerHTML=O.map((o,i)=>`<button data-i="${i}" aria-pressed="false"><b>${o[0]}</b><span>${o[1]}</span><em>${o[2].toFixed(1)} minutes</em></button>`).join("");
+$("opts").onclick=e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;for(const x of $("opts").children)x.setAttribute("aria-pressed",x===b);$("try").classList.add("shown");$("ans").textContent=(i===0?"Right, but look how close they are. ":"Not quite, though look how close they are. ")+"Each one roughly halves the wait or better. The middle one is the surprise: nobody works harder and nobody is turned away. Taking out the surprises alone cuts 18 minutes to 9, because half of the waiting comes from orders not all taking the same time."};
+set(85);warm();if(still){t=0;draw(1)}else{draw(1);requestAnimationFrame(frame)}addEventListener("resize",()=>draw(.016));
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+.env
+*.log
+.wrangler
+wrangler.local.json
+*.cpuprofile

@@ -1,0 +1,37 @@
+# On your own computer:   docker compose up -d                 then open http://localhost:4400
+# On the internet:        fill in .env, then: docker compose --profile web up -d      see docs/self-hosting.md
+services:
+  artifactor:
+    build: .
+    image: artifactor
+    init: true
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PORT:-4400}:4400"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      PORT: "4400"
+      DATA_DIR: /data
+      APP_URL: ${APP_URL:-http://localhost:${PORT:-4400}}
+      CONTENT_HOST: ${CONTENT_HOST:-view.localhost:${PORT:-4400}}
+    volumes: [data:/data]
+    # The browser opens pages written by strangers. It keeps its own sandbox (that's what the seccomp file allows),
+    # and the container around it has nothing to spare.
+    security_opt: ["no-new-privileges:true", "seccomp=docker/chromium-seccomp.json"]
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT] # Docker only lets the browser's sandbox call chroot when this is listed.
+    read_only: true
+    tmpfs: [/tmp]
+    pids_limit: 600
+    logging: { options: { max-size: 10m, max-file: "3" } }
+
+  # HTTPS for the app, and one certificate for every page. Only starts with --profile web.
+  web:
+    profiles: [web]
+    build: { context: docker, dockerfile: caddy.Dockerfile, args: { DNS_PROVIDER: "${DNS_PROVIDER:-cloudflare}" } }
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment: { APP_URL: "${APP_URL:-}", CONTENT_HOST: "${CONTENT_HOST:-}", DNS_PROVIDER: "${DNS_PROVIDER:-cloudflare}", DNS_TOKEN: "${DNS_TOKEN:-}" }
+    volumes: ["./docker/Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [artifactor]
+
+volumes: { data: {}, certificates: {} }

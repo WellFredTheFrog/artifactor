@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fish supper on the pier</title>
+<meta name="description" content="An invitation printed in two inks: fish, lemon, a long table and the last of the sun.">
+<script type="application/json" id="artifactor">{"theme":"light","tweaks":[{"var":"--red","label":"First ink","type":"color","value":"#ff4b33"},{"var":"--blue","label":"Second ink","type":"color","value":"#1f6fd1"},{"var":"--slip","label":"Misprint","type":"range","min":0,"max":14,"unit":"px","value":4}]}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#ff4b33;--blue:#1f6fd1;--slip:4px;--paper:#f7f7f4;--ink:#17275e}
+*{box-sizing:border-box}html{background:#cfdcea}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:clamp(0px,3vw,40px);color:var(--ink);font:500 18px/1.4 "Familjen Grotesk",system-ui,sans-serif}
+.sheet{position:relative;width:min(100%,1080px,75vh - 36px);aspect-ratio:3/4;background:var(--paper);overflow:hidden;isolation:isolate;box-shadow:0 24px 60px -20px #17275e66;container-type:inline-size}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.r{fill:var(--red);mix-blend-mode:multiply}.b{fill:var(--blue);mix-blend-mode:multiply}.r.l,.b.l{fill:none}.b.l{stroke:var(--blue)}.r.l{stroke:var(--red)}
+h1{position:absolute;margin:0;left:5.2cqw;top:4.4cqw;font-weight:700;font-size:22.4cqw;line-height:.78;letter-spacing:-.065em;color:var(--blue);mix-blend-mode:multiply}h1 span{display:block}h1::after{content:attr(data-t);white-space:pre;position:absolute;inset:0;color:var(--red);mix-blend-mode:multiply;transform:translate(var(--slip),calc(var(--slip)*.7))}
+.when{position:absolute;left:5.2cqw;right:5.2cqw;bottom:4.6cqw;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:3cqw;font-size:max(13.5px,2.15cqw);line-height:1.28}.when b{display:block;font-size:1.72em;line-height:1.02;letter-spacing:-.03em;margin-bottom:.25em}.when p{margin:0}
+@media(max-width:640px){body{padding:0;place-items:start stretch}.sheet{width:100%;aspect-ratio:auto;height:max(100svh,175cqw);min-height:660px}.sheet svg{height:auto;aspect-ratio:3/4;top:17%}.when{grid-template-columns:1fr 1fr;font-size:17px;gap:16px 20px;bottom:24px;left:20px;right:20px}.when p:first-child{grid-column:1/-1}h1{font-size:23.5cqw;left:18px;top:22px}}
+@media(prefers-reduced-motion:no-preference){.swim{animation:in .55s cubic-bezier(.2,.8,.2,1) both}@keyframes in{from{transform:translateX(-24px)}}}
+</style>
+</head>
+<body>
+<main class="sheet">
+<svg viewBox="0 0 900 1200" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+<defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="6.500" cy="6.500" r="3.700" fill="var(--blue)"/></pattern><clipPath id="sun"><circle cx="640" cy="560" r="262"/></clipPath></defs>
+<!-- sun, first ink -->
+<circle class="r" cx="640" cy="560" r="262"/>
+<!-- sea, second ink: long bands that thicken towards you -->
+<g class="b"><path d="M0 612h900v10H0zM0 646h900v16H0zM0 690h900v22H0zM0 746h900v30H0zM0 818h900v40H0zM0 902h900v60H0z"/><path d="M0 1000h900v1200H0z" opacity=".16"/></g>
+<rect x="378" y="298" width="524" height="314" fill="url(#dots)" clip-path="url(#sun)" style="mix-blend-mode:multiply" opacity=".55"/>
+<!-- the big fish crosses both -->
+<g class="swim"><path class="b" d="M70 770C150 640 330 588 492 640c78 25 138 72 186 128 44-52 98-90 166-108-26 62-30 128 0 208-70-14-124-48-166-94-52 60-116 106-196 126C316 940 148 900 70 770z"/>
+<path d="M210 668c42 60 42 142-2 206" fill="none" stroke="var(--paper)" stroke-width="9" stroke-linecap="round"/><circle cx="150" cy="746" r="17" fill="var(--paper)"/><circle cx="153" cy="748" r="8" fill="var(--ink)"/>
+<g fill="none" stroke="var(--paper)" stroke-width="7" stroke-linecap="round"><path d="M290 706q26 20 0 42M290 768q26 20 0 42M290 830q26 20 0 38M356 690q26 20 0 42M356 752q26 20 0 42M356 814q26 20 0 42M422 694q26 20 0 42M422 756q26 20 0 42M422 818q24 18 0 38M488 712q26 20 0 42M488 774q26 20 0 42M554 742q24 18 0 38"/></g>
+<g fill="none" stroke="var(--paper)" stroke-width="7" stroke-linecap="round"><path d="M722 752l78-46M728 768h84M722 786l78 42"/></g></g>
+<!-- lemon, first ink over the fish -->
+<g transform="translate(236 520) rotate(-18)"><circle class="r" r="118"/><circle r="101" fill="none" stroke="var(--paper)" stroke-width="7"/><g stroke="var(--paper)" stroke-width="8" stroke-linecap="round"><path d="M0-84V84M-73-42L73 42M-73 42L73-42"/></g></g>
+<!-- small boats on the horizon -->
+<g class="b"><path d="M786 604h70l-14 22h-44zM818 528v70h-34zM824 540v58h24z"/></g>
+</svg>
+<h1 data-t="Fish&#10;supper"><span>Fish</span><span>supper</span></h1>
+<div class="when"><p><b>Friday 12 June, half past seven</b>until the light goes, about ten</p><p><b>Pier Road</b>The long table past the boathouse</p><p><b>Bring</b>A jumper, a bottle, and someone we haven't met</p></div>
+</main>
+</body>
+</html>

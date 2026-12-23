@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street potluck</title>
+<meta name="description" content="Say what you're bringing and your plate lands on the table. Everyone looking sees it.">
+<script type="application/json" id="artifactor">
+{"db":{"dishes":{"write":"own"}},
+ "tweaks":[{"var":"--cloth","label":"Tablecloth stripe","type":"color","value":"#e2553f"},{"var":"--accent","label":"Button","type":"color","value":"#b93420"}]}
+</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#7fb069;--grass:#74a55f;--surface:#fffdf8;--ink:#1f2d1b;--muted:#5c6658;--line:#d8ddcf;--accent:#b93420;--on-accent:#fff;--cloth:#e2553f;--linen:#fffaf1;--font-display:"Caprasimo",Georgia,serif;--font-body:"Karla",system-ui,sans-serif;--radius:10px;--shade:#1f2d1b38}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1d2f24;--grass:#22372a;--surface:#22332a;--ink:#f3f5e9;--muted:#b4c0b0;--line:#3d5144;--accent:#ff8d72;--on-accent:#26100a;--linen:#e9e2d2;--shade:#0009}}
+:root[data-theme=dark]{--bg:#1d2f24;--grass:#22372a;--surface:#22332a;--ink:#f3f5e9;--muted:#b4c0b0;--line:#3d5144;--accent:#ff8d72;--on-accent:#26100a;--linen:#e9e2d2;--shade:#0009}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.45 var(--font-body);background:repeating-linear-gradient(100deg,var(--bg) 0 90px,var(--grass) 90px 180px)}
+h1,h2,p,ul{margin:0;padding:0;list-style:none}
+header{display:flex;flex-wrap:wrap;gap:8px 40px;align-items:end;justify-content:space-between;padding:clamp(20px,3vw,40px) clamp(18px,4vw,56px) clamp(16px,2vw,26px)}
+h1{font:400 clamp(44px,7vw,100px)/.9 var(--font-display);letter-spacing:-.02em}header p{font-size:18px;font-weight:600;max-width:36ch}
+.table{position:relative;margin:0 clamp(0px,1.4vw,20px);padding:clamp(26px,3vw,44px) clamp(14px,3vw,48px) 34px;background:linear-gradient(90deg,var(--cloth) 14px,#0000 14px 24px,var(--cloth) 24px 28px,#0000 28px) left/50% 100% no-repeat,linear-gradient(270deg,var(--cloth) 14px,#0000 14px 24px,var(--cloth) 24px 28px,#0000 28px) right/50% 100% no-repeat,var(--linen);box-shadow:0 14px 0 -4px var(--shade);color:#1f2d1b;min-height:330px}
+.course{display:grid;grid-template-columns:104px 1fr;gap:18px;align-items:start;padding:8px 14px}.course+.course{border-top:2px dashed #1f2d1b24;margin-top:8px;padding-top:18px}.course h2{font:400 23px/1.1 var(--font-display);padding-top:34px}.course h2 small{display:block;font:600 14.5px/1.3 var(--font-body);color:#5c6658;margin-top:4px}
+.plates{display:flex;flex-wrap:wrap;gap:14px 10px}.plate{width:128px;text-align:center;position:relative;font-size:15px;line-height:1.22}.plate svg{display:block;width:104px;height:104px;margin:0 auto 5px;filter:drop-shadow(3px 6px 0 #1f2d1b26)}.plate b{display:block;font-weight:700;overflow-wrap:anywhere}.plate span{color:#5c6658;font-size:14.5px}.plate.new{animation:land .5s cubic-bezier(.2,1.3,.4,1) both}@keyframes land{from{transform:translateY(-40px) scale(1.25);opacity:0}}
+@media(hover:hover){.plate button{opacity:0}.plate:hover button,.plate button:focus-visible{opacity:1}}.plate button{position:absolute;top:-6px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:#1f2d1b;color:#fff;font:700 16px/1 var(--font-body);cursor:pointer}.gap{width:104px;height:104px;border-radius:50%;border:2.5px dashed #1f2d1b45;display:grid;place-items:center;text-align:center;font-size:14.5px;line-height:1.15;color:#5c6658;background:none;font-family:inherit;cursor:pointer;padding:10px;margin:0 12px}.gap:hover{border-color:#1f2d1b;color:#1f2d1b}
+main{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:clamp(18px,2.4vw,36px);padding-right:clamp(18px,4vw,56px);align-items:start}.bring{position:sticky;top:20px;display:grid;gap:15px;padding:24px 22px 22px;background:var(--surface);border-radius:var(--radius);box-shadow:0 8px 0 -3px var(--shade)}
+label{display:block;font-weight:700;font-size:15px;margin-bottom:5px}input,select{width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:600 17px var(--font-body)}::placeholder{color:var(--muted);font-weight:400}.go{min-height:48px;padding:0 22px;border:0;border-radius:7px;background:var(--accent);color:var(--on-accent);font:700 17px var(--font-body);cursor:pointer;white-space:nowrap}.go:hover{filter:brightness(1.08)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bring h2{font:400 28px/1.05 var(--font-display)}.jump{display:none}.veg{display:flex;gap:9px;align-items:center;min-height:48px;margin:0;white-space:nowrap}.veg input{width:22px;min-height:22px;height:22px;accent-color:var(--accent);margin:0}.note{grid-column:1/-1;color:var(--muted);font-size:15.5px}.note:empty{display:none}
+footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px clamp(18px,4vw,56px) 48px;font-weight:600}.who{display:flex}.who i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 14px/1 var(--font-body);margin-left:-7px;border:2px solid var(--bg)}.who i:first-child{margin-left:0}
+@media(max-width:760px){.course{grid-template-columns:1fr;gap:10px;padding-inline:20px}.course h2{padding:0;display:flex;gap:10px;align-items:baseline}.plates{gap:16px 4px}.plate{width:31%;min-width:92px}.plate svg{width:86px;height:86px}.gap{width:86px;height:86px;margin:0 6px}}@media(max-width:980px){main{grid-template-columns:1fr;padding:0}.bring{position:static;margin:0 14px 90px}.jump{display:grid;place-items:center;position:fixed;left:14px;right:14px;bottom:14px;z-index:5;text-decoration:none;box-shadow:0 6px 18px #0004;transition:transform .2s}.jump.off{transform:translateY(90px)}}
+@media(prefers-reduced-motion:reduce){.plate.new{animation:none}}
+</style>
+</head>
+<body>
+<header><h1>Street potluck</h1><p>Saturday 6 September, from four o'clock, down the middle of Fern Street. Say what you're bringing and it goes on the table.</p></header>
+<main><section class="table" id="table" aria-label="What's on the table" aria-live="polite"></section>
+<form class="bring" id="form"><h2>What are you bringing?</h2><div><label for="dish">The dish</label><input id="dish" maxlength="50" required placeholder="Lentil salad"></div><div><label for="course">Where it goes</label><select id="course"></select></div><label class="veg"><input type="checkbox" id="veg">No meat or fish</label><button class="go">Put it on the table</button><p class="note" id="note" role="status"></p></form></main><a class="go jump" id="jump" href="#form">Bring something</a>
+<footer id="foot"></footer>
+<script>
+const COURSES=[["start","Start","starter",4],["main","Main","main",5],["side","Side","side",4],["sweet","Sweet","sweet thing",4],["drink","Drink","drink",3]],$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dishes=artifactor.db("dishes");let rows=[],names={},seen=null;
+$("course").innerHTML=COURSES.map(c=>`<option value="${c[0]}">${c[2]}</option>`).join("");
+// Every plate is drawn from its own name, so the same dish always looks the same.
+function rng(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>((h=Math.imul(h^h>>>15,2246822507),h=Math.imul(h^h>>>13,3266489909),(h^=h>>>16)>>>0)/4294967296)}
+const RIMS=["#2f6f9f","#e2553f","#e8a11c","#4c8b57","#8a5a9e","#d97b9a"],FOOD={start:["#d9573f","#f2c14e","#7fae4e","#f6e3c0"],main:["#c9702f","#8c4a2f","#e2a33b","#6f9a48"],side:["#7fae4e","#a9c95f","#e8644a","#f0d77a"],sweet:["#8a3b52","#f0a6b4","#6b3f2a","#f7d9a8"],drink:["#d8425a","#f2a33a","#8fbf5a","#f6d25c"]};
+function draw(d){const r=rng(d.dish+d.id),f=FOOD[d.course]??FOOD.side,pick=()=>f[Math.floor(r()*f.length)],rim=RIMS[Math.floor(r()*RIMS.length)],n=Math.floor(r()*3);let s=`<circle cx="50" cy="50" r="48" fill="#fff"/><circle cx="50" cy="50" r="45" fill="none" stroke="${rim}" stroke-width="${2+r()*4}"/>${r()>.5?`<circle cx="50" cy="50" r="38" fill="none" stroke="${rim}" stroke-width="1.2"/>`:""}`;
+if(d.course==="drink"){const c=pick();s=`<circle cx="50" cy="50" r="40" fill="#fff" opacity=".9"/><circle cx="50" cy="50" r="34" fill="${c}"/>`;for(let i=0;i<3;i++){const x=36+r()*24,y=36+r()*24;s+=`<rect x="${x}" y="${y}" width="15" height="15" rx="3" fill="#fff" opacity=".55" transform="rotate(${r()*90} ${x+7} ${y+7})"/>`}return s+`<path d="M64 20L46 62" stroke="${rim}" stroke-width="5" stroke-linecap="round"/>`}
+if(n===0){const k=5+Math.floor(r()*3),c=pick(),c2=pick();for(let i=0;i<k;i++){const a=i/k*360;s+=`<g transform="rotate(${a} 50 50)"><path d="M50 47L${50-30/k*3.2} 20Q50 12 ${50+30/k*3.2} 20Z" fill="${i%2&&c2!==c?c2:c}" stroke="#fff" stroke-width="1.5"/><circle cx="50" cy="26" r="2.600" fill="${pick()}"/></g>`}}
+else if(n===1){for(let i=0;i<34;i++){const a=r()*6.283,q=Math.sqrt(r())*28,x=50+Math.cos(a)*q,y=50+Math.sin(a)*q,w=4+r()*6;s+=r()>.45?`<circle cx="${x}" cy="${y}" r="${w*.75}" fill="${pick()}"/>`:`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w*.42}" fill="${pick()}" transform="rotate(${r()*180} ${x} ${y})"/>`}}
+else{s+=`<circle cx="50" cy="50" r="31" fill="${pick()}"/><circle cx="50" cy="50" r="25" fill="${pick()}"/>`;for(let i=0;i<7;i++){const a=i/7*6.283+r()*.4;s+=`<circle cx="${50+Math.cos(a)*15}" cy="${50+Math.sin(a)*15}" r="${4+r()*3}" fill="${pick()}"/>`}}
+return s+(d.veg?`<path d="M80 12c10-2 14 4 13 13-9 2-15-3-13-13z" fill="#4c8b57" stroke="#fff" stroke-width="2"/>`:"")}
+function show(){const mine=artifactor.me;$("table").innerHTML=COURSES.map(([k,t,one,want])=>{const l=rows.filter(r=>r.course===k),short=want-l.length;return`<section class="course"><h2>${t}<small>${l.length?`${l.length} so far`:"none yet"}</small></h2><div class="plates">${l.map(d=>`<div class="plate ${seen&&!seen.has(d.id)?"new":""}"><svg viewBox="0 0 100 100" role="img" aria-label="${d.veg?"No meat or fish":"Plate"}">${draw(d)}</svg><b>${esc(d.dish)}</b><span>${esc(d.from??names[d._by]?.name??"A neighbour")}</span>${d._by===mine?.id||mine?.can.edit&&d.from===undefined?`<button data-rm="${d.id}" aria-label="Take ${esc(d.dish)} off the table">×</button>`:""}</div>`).join("")}${short>0&&mine?.can.write!==false?`<button class="gap" data-c="${k}">room for ${short} more</button>`:""}</div></section>`}).join("");seen=new Set(rows.map(r=>r.id))}
+dishes.live(async r=>{rows=r;names=await artifactor.people([...new Set(r.map(x=>x._by).filter(Boolean))]);show()},{orderBy:"_made"});
+artifactor.ready.then(()=>{show();if(!artifactor.me.can.write){$("note").textContent="You can look but not add. Ask whoever sent the link to let people with it contribute.";$("form").querySelector(".go").disabled=true}});
+$("form").onsubmit=async e=>{e.preventDefault();const dish=$("dish").value.trim();if(!dish)return;$("dish").value="";try{await dishes.add({dish,course:$("course").value,veg:$("veg").checked});$("note").textContent=`${dish} is on the table. Thank you.`}catch(x){$("dish").value=dish;$("note").textContent=x.message}};
+$("table").onclick=e=>{const b=e.target.closest("button");if(b?.dataset.rm)dishes.remove(b.dataset.rm);if(b?.dataset.c){$("course").value=b.dataset.c;$("dish").focus()}};
+new IntersectionObserver(([e])=>$("jump").classList.toggle("off",e.isIntersecting)).observe($("form"));
+const room=artifactor.room("street");room.set({});room.onPeers(p=>{const o=p.filter(x=>!x.me),u=new Map(o.map(x=>[x.user.id,x.user]));$("foot").innerHTML=u.size?`<span class="who">${[...u.values()].slice(0,8).map(x=>`<i style="background:${x.color}">${esc(x.name[0])}</i>`).join("")}</span>${u.size===1?"One neighbour is":`${u.size} neighbours are`} looking at the table with you`:"Tables and chairs come out of number 14 at three. Many hands welcome."});
+</script>
+</body>
+</html>

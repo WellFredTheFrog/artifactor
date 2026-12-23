@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Artifactor works</title>
+<meta name="description" content="Nine slides on what happens between an agent writing a page and you opening it.">
+<script type="application/json" id="artifactor">{"theme":"light"}</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap" rel="stylesheet">
+<script src="/_kit/deck.js"></script>
+<style>
+:root{--bg:#fff;--surface:#fbf3f0;--ink:#2a0e12;--muted:#75595a;--line:#eadfdc;--accent:#c93a25;--on-accent:#fff;--accent-2:#bfe4f2;--wall:#f7c5b5;--reveal:#e99b85;--font-display:"Mona Sans",system-ui,sans-serif;--font-body:"Mona Sans",system-ui,sans-serif}
+section{font-family:var(--font-body);font-size:36px;line-height:1.38;color:var(--ink);background:var(--bg)}
+h1,h2{margin:0;font-weight:820;font-stretch:125%;letter-spacing:-.045em;line-height:.95;text-wrap:balance}h1{font-size:168px}h2{font-size:104px}p{margin:0}
+.at{position:absolute}.wall{background:var(--wall)}.sky{background:var(--accent-2)}.ink{background:var(--ink);color:#fbe9e3}.brick{background:var(--accent);color:#fff}
+.arch{position:absolute;border-radius:999px 999px 0 0;background:linear-gradient(#a9daee,#e4f4fa);box-shadow:inset 26px 0 0 var(--reveal);overflow:hidden}.floor{position:absolute;left:0;right:0;bottom:0;background:var(--accent)}
+.sheet{position:absolute;background:#fff;border-radius:10px;box-shadow:22px 12px 0 -4px #2a0e1233}.sheet i{position:absolute;display:block;background:var(--ink);border-radius:4px}
+.tok{display:flex;align-items:center;gap:26px;font-size:34px;font-weight:560}.tok i{width:74px;height:74px;border-radius:12px;display:block}
+.mini{position:absolute;width:380px;height:500px;border-radius:12px;overflow:hidden;padding:40px 36px;box-sizing:border-box}.mini b{display:block;font-size:58px;line-height:1;margin-bottom:22px}.mini u{display:block;height:12px;border-radius:6px;opacity:.4;background:currentColor;margin-bottom:14px}.mini s{display:inline-block;text-decoration:none;font-size:26px;font-weight:700;padding:14px 26px;margin-top:16px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.88em}
+</style>
+</head>
+<body>
+<af-deck>
+<section class="wall" data-title="Title">
+<div class="arch" style="left:1090px;top:170px;width:620px;height:790px"></div>
+<div class="sheet" style="left:1235px;top:470px;width:360px;height:450px"><i style="left:36px;top:40px;width:220px;height:36px"></i><i style="left:36px;top:92px;width:270px;height:12px;opacity:.35"></i><i style="left:36px;top:118px;width:240px;height:12px;opacity:.35"></i><i style="left:36px;top:300px;width:52px;height:110px;background:var(--accent)"></i><i style="left:104px;top:240px;width:52px;height:170px;background:var(--accent)"></i><i style="left:172px;top:270px;width:52px;height:140px;background:var(--reveal)"></i><i style="left:240px;top:190px;width:52px;height:220px;background:var(--accent)"></i></div>
+<div class="floor" style="height:120px"></div>
+<h1 class="at" style="left:110px;top:150px;width:960px;font-size:176px">How a page gets here</h1><p class="at" style="left:118px;top:790px;width:760px;font-size:38px">What happens between an agent writing something and you opening it.</p>
+<aside class="notes">Nine slides, about six minutes. The one idea to leave with: the agent sees its own work before you do.</aside></section>
+
+<section class="ink" data-title="Blind"><h2 class="at" style="left:110px;top:120px;width:1500px;font-size:150px">Most agents publish with their eyes shut</h2>
+<p class="at" style="left:116px;top:800px;width:760px;color:#d9bdb8">They write two hundred lines of HTML, get back a link, and tell you it looks great. They have never seen it.</p>
+<svg class="at" style="left:1060px;top:600px" width="740" height="330" viewBox="0 0 740 330" aria-hidden="true"><path d="M20 165Q370-90 720 165" fill="none" stroke="#fbe9e3" stroke-width="16" stroke-linecap="round"/><g stroke="#fbe9e3" stroke-width="16" stroke-linecap="round"><path d="M110 118L64 210M240 72L212 172M370 56V160M500 72l28 100M630 118l46 92"/></g></svg>
+<aside class="notes">This isn't a complaint about models. It's how the tools around them are built.</aside></section>
+
+<section data-title="Loop"><h2 class="at" style="left:110px;top:100px;width:1500px">Here, publishing answers back</h2>
+<svg class="at" style="left:110px;top:400px" width="1700" height="560" viewBox="0 0 1700 560" role="img" aria-label="Write, publish, look, fix, and round again until it's clean">
+<g fill="#f7c5b5"><path d="M0 400V170a150 150 0 0 1 300 0v230zM460 400V170a150 150 0 0 1 300 0v230zM920 400V170a150 150 0 0 1 300 0v230z"/></g><path d="M1400 400V170a150 150 0 0 1 300 0v230z" fill="#c93a25"/>
+<g font-family="Mona Sans" font-weight="750" font-size="44" text-anchor="middle" fill="#2a0e12"><text x="150" y="250">Write</text><text x="610" y="250">Publish</text><text x="1070" y="250">Look</text><text x="1550" y="250" fill="#fff">Hand over</text></g>
+<g fill="none" stroke="#2a0e12" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M322 230h112m-24-22 24 22-24 22M782 230h112m-24-22 24 22-24 22M1242 230h130m-24-22 24 22-24 22"/><path d="M1070 424v36a40 40 0 0 1-40 40H190a40 40 0 0 1-40-40v-34m-22 24 22-24 22 24"/></g><text x="610" y="546" font-family="Mona Sans" font-size="34" font-weight="560" text-anchor="middle" fill="#75595a">fix what the pictures and the measurements show</text></svg>
+<aside class="notes">Publish returns a picture at desktop, dark and phone sizes, and a list of measured faults. The agent can look closer, click things and scroll before it says it's done.</aside></section>
+
+<section class="brick" data-title="Speed"><p class="at" style="left:92px;top:90px;font-size:600px;font-weight:840;font-stretch:125%;letter-spacing:-.07em;line-height:.9">2.5 s</p><p class="at" style="left:116px;top:800px;width:1100px;font-size:46px;line-height:1.25">is what a proof took for the pages in this showcase: three real browser windows, about twenty checks, one picture to read.</p>
+<aside class="notes">Measured on a twelve-core desktop while making this showcase. A small server takes longer.</aside></section>
+
+<section data-title="Checks"><h2 class="at" style="left:110px;top:100px;width:860px;font-size:96px">It measures what eyes slide past</h2>
+<div class="at" style="left:1010px;top:104px;width:800px;display:grid;font-size:37px;font-weight:560"><style>.ck{display:grid;grid-template-columns:1fr auto;gap:30px;padding:25px 0;border-top:3px solid var(--line)}.ck:first-of-type{border:0;padding-top:0}.ck span{color:var(--muted);font-weight:450}</style>
+<div class="ck">Text too pale to read<span>4.5:1</span></div><div class="ck">Wider than a phone<span>390 px</span></div><div class="ck">Text over text<span>by pixel</span></div><div class="ck">Words cut off by their box<span>by line</span></div><div class="ck">Buttons too small to tap<span>44 px</span></div><div class="ck">Blocked and missing files<span>by request</span></div><div class="ck">Colours the brand doesn't own<span>by area</span></div><div class="ck">Scripts that fail<span>by error</span></div></div>
+<p class="at" style="left:116px;top:830px;width:700px;color:var(--muted)">Each fault names the element, so the agent can go straight to it.</p></section>
+
+<section class="sky" data-title="Brand"><h2 class="at" style="left:110px;top:100px;width:1000px;font-size:112px">A brand is kept, not described</h2>
+<div class="at" style="left:116px;top:560px;display:grid;gap:22px"><div class="tok"><i style="background:#0b6b53"></i>Accent</div><div class="tok"><i style="background:#f4b942"></i>Second accent</div><div class="tok"><i style="border:5px solid var(--ink);box-sizing:border-box"></i>Corners and lines</div><div class="tok"><i style="display:grid;place-items:center;font:800 52px/1 'Mona Sans'">Aa</i>Two typefaces</div></div>
+<div class="mini" style="left:760px;top:470px;background:#fff8e7;color:#143b30"><b style="font-family:Georgia,serif">Open late in May</b><u></u><u style="width:80%"></u><u style="width:60%"></u><s style="background:#0b6b53;color:#fff;border-radius:40px">Book</s></div>
+<div class="mini" style="left:1120px;top:410px;background:#101318;color:#fff;border-radius:0"><b style="font-stretch:75%;font-weight:800;text-transform:uppercase">Open late in May</b><u></u><u style="width:80%"></u><u style="width:60%"></u><s style="background:#ffcd00;color:#101318">Book</s></div>
+<div class="mini" style="left:1480px;top:470px;background:#f6d7e6;color:#5a1238"><b style="font-weight:300;font-stretch:125%;letter-spacing:-.05em">Open late in May</b><u></u><u style="width:80%"></u><u style="width:60%"></u><s style="background:#5a1238;color:#fff;border-radius:14px">Book</s></div>
+<aside class="notes">Colours, type, shape, voice and rules live on the server. Pages use names like accent, never the value. Change the value and every page follows.</aside></section>
+
+<section data-title="Data"><h2 class="at" style="left:110px;top:100px;width:1300px">Every page can have a memory of its own</h2>
+<svg class="at" style="left:110px;top:470px" width="1700" height="500" viewBox="0 0 1700 500" role="img" aria-label="Three visitors connected to one page's database">
+<g fill="none" stroke="#2a0e12" stroke-width="6"><path d="M400 110H760M400 390H760M1040 250h250"/></g><g fill="#fff" stroke="#2a0e12" stroke-width="6"><rect x="60" y="20" width="340" height="180" rx="14"/><rect x="60" y="300" width="340" height="180" rx="14"/><rect x="1290" y="80" width="200" height="350" rx="30"/></g>
+<path d="M760 460V230a140 140 0 0 1 280 0v230z" fill="#c93a25"/><g fill="#fff"><ellipse cx="900" cy="270" rx="78" ry="26"/><path d="M822 290c0 36 156 36 156 0v44c0 36-156 36-156 0zM822 356c0 36 156 36 156 0v44c0 36-156 36-156 0z"/></g>
+<g><circle cx="112" cy="110" r="26" fill="#00869c"/><circle cx="112" cy="390" r="26" fill="#8a5a9e"/><circle cx="1390" cy="180" r="26" fill="#c98a12"/></g><g fill="#2a0e12" opacity=".22"><rect x="160" y="84" width="180" height="16" rx="8"/><rect x="160" y="116" width="120" height="16" rx="8"/><rect x="160" y="364" width="180" height="16" rx="8"/><rect x="160" y="396" width="140" height="16" rx="8"/><rect x="1330" y="236" width="120" height="16" rx="8"/><rect x="1330" y="268" width="90" height="16" rx="8"/></g></svg>
+<p class="at" style="left:1230px;top:130px;width:580px;color:var(--muted)">Sign-ups, votes, boards and shared lists work from one HTML file, live for everyone.</p>
+<aside class="notes">One small database per page. It goes to sleep when nobody is looking, which is why it costs almost nothing.</aside></section>
+
+<section class="wall" data-title="Walls"><h2 class="at" style="left:110px;top:100px;width:1500px">A page can't see who you are</h2>
+<div class="floor" style="height:170px"></div><div class="arch" style="left:110px;top:440px;width:380px;height:470px"></div><div class="arch" style="left:560px;top:440px;width:380px;height:470px"></div><div class="arch" style="left:1010px;top:440px;width:380px;height:470px"></div>
+<div class="sheet" style="left:190px;top:640px;width:230px;height:250px"><i style="left:26px;top:30px;width:130px;height:26px"></i><i style="left:26px;top:74px;width:170px;height:10px;opacity:.35"></i><i style="left:26px;top:96px;width:150px;height:10px;opacity:.35"></i></div><div class="sheet" style="left:640px;top:640px;width:230px;height:250px"><i style="left:26px;top:30px;width:178px;height:120px;background:var(--reveal)"></i><i style="left:26px;top:176px;width:120px;height:22px"></i></div><div class="sheet" style="left:1090px;top:640px;width:230px;height:250px"><i style="left:26px;top:150px;width:40px;height:70px;background:var(--accent)"></i><i style="left:80px;top:100px;width:40px;height:120px;background:var(--accent)"></i><i style="left:134px;top:60px;width:40px;height:160px;background:var(--accent)"></i></div>
+<p class="at" style="left:1460px;top:440px;width:360px;font-size:35px">Each one runs at its own address behind its own wall. It asks the window around it for anything it needs, and gets only what you're allowed.</p></section>
+
+<section data-title="Run it"><h2 class="at" style="left:110px;top:100px;width:1600px">It's yours to run, wherever suits</h2>
+<div class="at" style="left:116px;top:470px;width:760px"><p style="font-size:56px;font-weight:760;font-stretch:112%;letter-spacing:-.02em;margin-bottom:22px">One machine</p><p style="color:var(--muted)">SQLite and a folder of files. A backup is a copy of the folder.</p><p style="margin-top:44px;background:var(--ink);color:#fbe9e3;padding:26px 34px;border-radius:12px"><code>docker compose up -d</code></p></div>
+<div class="at" style="left:1010px;top:470px;width:800px"><p style="font-size:56px;font-weight:760;font-stretch:112%;letter-spacing:-.02em;margin-bottom:22px">Cloudflare</p><p style="color:var(--muted)">Workers, D1, R2 and Durable Objects. Asleep when nobody is there.</p><p style="margin-top:44px;background:var(--ink);color:#fbe9e3;padding:26px 34px;border-radius:12px"><code>npm run deploy:cloudflare</code></p></div>
+<aside class="notes">Same code in both. Free software under the AGPL; the parts that end up inside your pages are MIT.</aside></section>
+</af-deck>
+</body>
+</html>

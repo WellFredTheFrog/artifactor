@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin weekend, split fairly</title>
+<meta name="description" content="Change the shaded cells and everyone's share follows.">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="/_kit/sheet.js"></script>
+<style>
+:root{--bg:#fff;--surface:#f2f6ee;--ink:#1c2a1a;--muted:#5a6a55;--line:#d5dfcd;--accent:#2f7a34;--on-accent:#fff;--font-display:"Schibsted Grotesk",sans-serif;--font-body:"Schibsted Grotesk",sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131a12;--surface:#1c261a;--ink:#eaf2e6;--muted:#a3b39d;--line:#324030;--accent:#7fcf83;--on-accent:#0d1a0d}}:root[data-theme=dark]{--bg:#131a12;--surface:#1c261a;--ink:#eaf2e6;--muted:#a3b39d;--line:#324030;--accent:#7fcf83;--on-accent:#0d1a0d}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--font-body);padding:clamp(20px,4vw,52px)}h1{font:800 clamp(34px,5vw,64px)/1 var(--font-display);letter-spacing:-.035em;margin:0 0 10px}p{margin:0 0 24px;color:var(--muted);max-width:62ch;font-size:18px}
+</style>
+</head>
+<body><h1>Cabin weekend, split fairly</h1><p>Shaded cells are the ones to change. Children count for half. The last column is what each grown-up owes.</p>
+<af-sheet><table><thead><tr><th>What</th><th>Cost</th><th>Nights or trips</th><th>Total</th><th></th><th>Who</th><th>Number</th></tr></thead><tbody>
+<tr><td>Cabin</td><td class="input" data-format="$0,0.00">184</td><td class="input">3</td><td data-format="$0,0.00">=B2*C2</td><td></td><td>Grown-ups</td><td class="input">6</td></tr>
+<tr><td>Firewood</td><td class="input" data-format="$0,0.00">22</td><td class="input">2</td><td data-format="$0,0.00">=B3*C3</td><td></td><td>Children</td><td class="input">3</td></tr>
+<tr><td>Food</td><td class="input" data-format="$0,0.00">95</td><td class="input">3</td><td data-format="$0,0.00">=B4*C4</td><td></td><td>Shares</td><td>=G2+G3/2</td></tr>
+<tr><td>Fuel</td><td class="input" data-format="$0,0.00">48</td><td class="input">2</td><td data-format="$0,0.00">=B5*C5</td><td></td><td></td><td></td></tr>
+<tr><td>Boat hire</td><td class="input" data-format="$0,0.00">60</td><td class="input">1</td><td data-format="$0,0.00">=B6*C6</td><td></td><td></td><td></td></tr>
+</tbody><tfoot><tr><td>Everything</td><td></td><td></td><td data-format="$0,0.00">=SUM(D2:D6)</td><td></td><td>Each grown-up</td><td data-format="$0,0.00">=ROUND(D7/G4,2)</td></tr></tfoot></table></af-sheet></body>
+</html>
