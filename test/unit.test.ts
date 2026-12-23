@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { code } from "../kit/_qr.ts";
+import { KNOWN, strays } from "../runtime/known.ts";
 import { evaluate, FUNCTIONS, ref, shift, type Val } from "../kit/_formula.ts";
 import { applyWrite, select } from "../runtime/local.ts";
 import { contrast, parseColor, toHex } from "../server/color.ts";
@@ -10,10 +14,10 @@ import { setSecret } from "../server/config.ts";
 import { PageHub, type HubIo, type Sock } from "../server/hub.ts";
 import { gate, inside, outside, outsideLookup, publicHost } from "../server/outside.ts";
 import { annotate, readPage } from "../server/page.ts";
+import { asKind } from "../server/pages.ts";
 import { setPlatform } from "../server/platform.ts";
 import { proxy } from "../server/proxy.ts";
 import { tweakCss } from "../server/serve.ts";
-import { draftReader } from "../server/studio.ts";
 import { complete } from "../server/tokens.ts";
 import { cleanPath, decrypt, encrypt, limit, sign, unsign } from "../server/util.ts";
 setSecret("for tests only");
@@ -58,15 +62,6 @@ describe("reading a page", () => {
     expect(spots).toContain("One &amp; two");
     expect(spots).toContain("Three <b>four</b>");
     expect(spots.join()).not.toContain("no");
-  });
-  it("reads a page out of a tool call that is still arriving, however it's cut", () => {
-    const html = `<!doctype html><p class="a">Tab\tquote" slash\\ é 😀 </p>\n`;
-    for (const args of [{ html, title: "T" }, { title: "Say \"html\"", html }]) for (const n of [1, 3, 7, 1000]) {
-      const j = JSON.stringify(args).replace("é", "\\u00e9"), read = draftReader();
-      let out = "";
-      for (let i = 0; i < j.length; i += n) out += read(j.slice(i, i + n));
-      expect(out).toBe(html);
-    }
   });
 });
 
@@ -211,5 +206,43 @@ describe("spreadsheet formulas", () => {
     expect(shift(`SUM(A1,$B$2,B$1)&"A1"`, 1, 2)).toBe(`SUM(B3,$B$2,C$1)&"A1"`);
     expect(ref("$AA$10")).toEqual({ c: 26, r: 9 });
     expect(FUNCTIONS.length).toBeGreaterThan(30);
+  });
+});
+
+describe("what people call things", () => {
+  it.each([["slides", "deck"], ["Launch page", "page"], ["support dashboard", "dashboard"], ["one-page report", "page"], ["birthday invitation", "page"], ["quarterly board report", "doc"], ["party game", "game"], ["zebra", undefined]])("%s is made as %s", (said, kind) => expect(asKind(said)).toBe(kind));
+  it("takes a stylesheet's tokens and leaves a part's own workings alone", () => {
+    const b = readTokens(":root{--bg:#fdf6f0;--ink:#19080d;--accent:#7a142e;--display-weight:800;--radius:4px;--radius-button:99px}.ticket{--c:#ffe39a;--paper:#fff}@media(prefers-color-scheme:dark){:root{--bg:#19080d}}");
+    expect(b.light).toMatchObject({ bg: "#fdf6f0", ink: "#19080d", accent: "#7a142e" }); expect(b.dark.bg).toBe("#19080d");
+    expect(b.shape).toMatchObject({ weight: 800, radius: 4, button: 99 }); expect(b.named.map((n) => n.name)).toEqual([]);
+    expect(readTokens(".theme{--primary:#0c5c4c}").light.accent).toBe("#0c5c4c");
+  });
+});
+
+describe("codes to scan", () => {
+  // Each of these squares was read back by a scanner before its fingerprint was written down here.
+  it.each([
+    ["https://a.example/p/x1", 25, "c2222d9b3fd27580"],
+    ["https://pages.example/a/k96whp2qnejpfv78?from=poster&for=the-winter-quiz-at-the-anchor", 41, "f213308cefc74064"],
+    [`https://pages.example/${"long-address-".repeat(30)}`, 77, "87755f1f8c5efd37"],
+  ])("%s", (text, side, print) => {
+    const m = code(text); expect(m.length).toBe(side);
+    expect(createHash("sha256").update(m.map((r) => r.map((b) => +b).join("")).join("\n")).digest("hex").slice(0, 16)).toBe(print);
+  });
+  it("says when the address is too long", () => { expect(() => code("x".repeat(1200))).toThrow(/shorter address/); });
+});
+
+describe("the list of what each kit's element listens to", () => {
+  it("has every element the kits define, and what their code reads from the tag", () => {
+    const src = readdirSync("kit").filter((f) => /^[a-z]+\.ts$/.test(f)).map((f) => readFileSync(`kit/${f}`, "utf8")).join("\n");
+    const tags = [...src.matchAll(/define\("(af-[a-z]+)"/g)].map((m) => m[1]);
+    expect(tags.filter((t) => !KNOWN[t])).toEqual([]);
+    const all = new Set(Object.values(KNOWN).flatMap((v) => v.split(" ")));
+    const read = [...src.matchAll(/this\.(?:get|has)Attribute\("([a-z-]+)"/g)].map((m) => m[1]).filter((a) => !/^(data-|aria-|role$|alone$|rolls$|overview$|still$|readonly$|style$|x-|used$|tabindex$|placeholder$)/.test(a));
+    expect([...new Set(read)].filter((a) => !all.has(a))).toEqual([]);
+  });
+  it("names what does nothing, and leaves everyday attributes alone", () => {
+    expect(strays("af-chart", ["type", "id", "class", "data-x", "aria-label", "color", "legend"])).toEqual(["color", "legend"]);
+    expect(strays("div", ["color"])).toEqual([]);
   });
 });

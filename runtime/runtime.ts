@@ -31,8 +31,22 @@ const ANON: Me = { id: "me", name: "You", guest: true, color: "#d9442b", role: "
 let me: Me = ANON;
 
 const scratch = MODE === "proof" || MODE === "file" || !framed
-  ? new LocalDb(() => me.id, MODE === "proof" ? (c) => remote("db.query", { collection: c, limit: 2000 }) : undefined, MODE === "file" ? `artifactor:${tag.dataset.id}` : undefined)
+  ? new LocalDb(() => me.id, MODE === "proof" ? (c) => remote("db.query", { collection: c, limit: 2000 }) : undefined, MODE === "file" ? `artifactor:${tag.dataset.id}` : MODE === "proof" && (window as any).__afKeep ? "artifactor:proof" : undefined)
   : null;
+/** A look can pretend the page already holds records. */
+if (MODE === "proof" && (window as any).__afSeed) scratch!.seed(Object.fromEntries(Object.entries((window as any).__afSeed as Record<string, any[]>).map(([c, l]) => [c, l.map((r, i) => { const { id, by, _by, ...data } = r; return { id: String(id ?? `sample${i + 1}`), data, by: by ?? _by ?? "me", rev: 1, at: Date.now() - (l.length - i) * 60_000, made: Date.now() - (l.length - i) * 60_000 }; })])));
+/** A proof can be anyone: what a viewer is refused on the page, they're refused here too. */
+const RANKS = ["none", "viewer", "commenter", "contributor", "editor", "owner"], AS: string | undefined = MODE === "proof" ? (window as any).__afAs : undefined;
+const rank = (level: string) => RANKS.indexOf(level);
+function permit(op: "read" | "write", collection: string, id?: string, by?: string | null) {
+  const db = manifest().db ?? {}, rule = db[collection] ?? db["*"] ?? {}, level = rule[op] ?? (op === "read" ? "viewer" : "contributor"), own = level === "own" || level === "author";
+  if (rank(me.role) < rank(own ? (op === "read" ? "viewer" : "contributor") : level)) throw new AfError(op === "read" ? "not_allowed" : "not_writer", `Only people with ${own ? "contributor" : level} access can ${op === "read" ? "read" : "change"} "${collection}".`);
+  if (op === "read") return level === "author" || (level === "own" && rank(me.role) < 4);
+  if (rule.perPerson && id && id !== me.id && rank(me.role) < 4) throw new AfError("one_each", `"${collection}" keeps one record per person, and that one isn't yours.`);
+  if (by && by !== me.id && (level === "author" || (level === "own" && rank(me.role) < 4))) throw new AfError("not_yours", level === "author" ? "Only the person who added that can change it." : "You can only change what you added.");
+  return rule.perPerson;
+}
+const readable = async (q: Query) => { const own = permit("read", q.collection); return scratch!.query(own ? { ...q, where: [...(q.where ?? []), ["by", "==", me.id]] } : q); };
 const subs = new Map<string, { query: Query; fn: (docs: Doc[]) => void; fail: (e: Error) => void }>();
 
 async function remote(op: string, x: any) {
@@ -45,22 +59,26 @@ let touched = false;
 for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => (touched = true), { capture: true, once: true });
 async function local(op: string, x: any): Promise<any> {
   switch (op) {
-    case "db.query": return scratch!.query(x);
-    case "db.sub": return scratch!.query(x.query);
+    case "db.query": return readable(x);
+    case "db.sub": return readable(x.query);
     case "db.write": {
       if (!touched) (window as any).__afWrites = ((window as any).__afWrites ?? 0) + 1;
+      for (const w of x.writes as Write[]) {
+        const [cur] = w.id ? await scratch!.query({ collection: w.collection, where: [["id", "==", w.id]], limit: 1 }) : [];
+        if (permit("write", w.collection, w.id, cur?.by) && !w.id) w.id = me.id;
+      }
       const out = await scratch!.write(x.writes);
-      for (const c of new Set(x.writes.map((w: Write) => w.collection))) for (const [sub, s] of subs) if (s.query.collection === c) emit("db", { sub, docs: await scratch!.query(s.query) });
+      for (const c of new Set(x.writes.map((w: Write) => w.collection))) for (const [sub, s] of subs) if (s.query.collection === c) emit("db", { sub, docs: await readable(s.query) });
       return out;
     }
     case "db.unsub": case "room.state": case "room.leave": return null;
     case "room.join": return { self: "self", peers: [{ id: "self", user: me, state: null }] };
     case "room.send": setTimeout(() => emit("room.event", { room: x.room, topic: x.topic, data: x.data, from: { id: "self", user: me }, self: true })); return null;
-    case "me": return MODE === "proof" ? remote(op, x) : ANON;
-    case "people": return MODE === "proof" ? remote(op, x) : { [me.id]: me };
+    case "me": return AS ? { id: "visitor", name: "Robin", guest: AS === "viewer", color: "#7a5cd6", role: AS, can: { write: rank(AS) >= 3, edit: rank(AS) >= 4, comment: rank(AS) >= 2, own: false } } : MODE === "proof" ? remote(op, x) : ANON;
+    case "people": return MODE === "proof" ? { ...(await remote(op, x)), ...(AS ? { [me.id]: me } : {}) } : { [me.id]: me };
     case "files.list": return MODE === "proof" ? remote(op, x) : [];
     case "download": return save(x);
-    case "ai.ask": throw new AfError("offline", MODE === "proof" ? "The model isn't called while the page is being proofed." : "This is a saved copy, so it can't reach a model.");
+    case "ai.ask": throw new AfError("no_model", "There is no AI model here, so pages can't ask one.");
     default: throw new AfError("offline", "That only works on the published page.");
   }
 }
@@ -100,7 +118,7 @@ if (framed) {
     if (m.ev === "theme") return setTheme(m.theme);
     if (m.ev === "me") { me = m.me; }
     if (m.ev === "tweak") return tweak(m);
-    if (m.ev === "brand") return restyle(m.css);
+    if (m.ev === "brand") return restyle(m.css, m.theme);
     if (m.ev === "snapshot") return post({ ev: "snapshot", n: m.n, keep: capture() });
     emit(m.ev, m);
   });
@@ -137,23 +155,25 @@ function resume() {
 
 const fixed = tag.dataset.theme;
 const system = matchMedia("(prefers-color-scheme: dark)");
-let theme = fixed ?? "auto";
+/** The look the brand opens in, until the person reading picks one. */
+let own = tag.dataset.own, picked: string = (tag.dataset.mode === "proof" && (window as any).__afTheme) || "auto";
+let theme = fixed ?? (picked === "auto" ? (own ?? "auto") : picked);
 export const isDark = () => (theme === "dark" ? true : theme === "light" ? false : system.matches);
 function setTheme(t?: string) {
-  if (fixed) t = fixed;
-  theme = t ?? "auto";
+  picked = t ?? "auto";
+  theme = fixed ?? (picked === "auto" ? (own ?? "auto") : picked);
   if (theme === "auto") delete html.dataset.theme; else html.dataset.theme = theme;
   emit("themechange", { dark: isDark() });
 }
-if (fixed) setTheme(fixed);
+if (theme !== "auto") setTheme(picked);
 system.addEventListener("change", () => emit("themechange", { dark: isDark() }));
 /** The brand changed while the page is open: the new sheet loads first, then the old one goes, so nothing flashes. */
-function restyle(css: string) {
+function restyle(css: string, like?: string) {
   const old = document.querySelector<HTMLLinkElement>("link[data-af-brand]");
   if (!old || old.getAttribute("href") === css) return;
   const next = old.cloneNode() as HTMLLinkElement;
   next.href = css;
-  next.onload = () => { old.remove(); emit("themechange", { dark: isDark() }); };
+  next.onload = () => { old.remove(); own = like && like !== "auto" ? like : undefined; setTheme(picked); };
   next.onerror = () => next.remove();
   old.after(next);
 }
@@ -322,15 +342,6 @@ export const room = (name = "lobby") => rooms.get(name) ?? (rooms.set(name, new 
 
 // ---- Everything else --------------------------------------------------------------------------------
 
-async function asBase64(b: Blob) { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); }
-export interface AiOptions { onText?: (soFar: string, added: string) => void; schema?: any; system?: string; images?: Blob[]; signal?: AbortSignal }
-/** Ask the model. Resolves to the text, or to the parsed value when you give a schema. */
-export async function ai(prompt: any, o: AiOptions = {}): Promise<any> {
-  let all = "";
-  const images = await Promise.all((o.images ?? []).map(async (b) => ({ type: b.type, data: await asBase64(b) })));
-  const r = await call("ai.ask", { prompt, system: o.system, schema: o.schema, images }, { signal: o.signal, onText: o.onText && ((t) => { all += t; o.onText!(all, t); }) });
-  return o.schema ? r.value : r.text;
-}
 export const files = {
   /** Stores a file with the page and returns {id, url, name, type, size}. The url works in src and href for as long as the page lives. */
   async upload(file: Blob, name = (file as File).name ?? "file") { if (scratch) return { id: newId(), name, type: file.type, size: file.size, url: URL.createObjectURL(file) }; return call("files.upload", { name, type: file.type, data: file }); },
@@ -356,7 +367,9 @@ const artifactor = {
   ready,
   get me() { return me; },
   get mode() { return MODE; },
-  db: collection, batch, room, ai, files, download, api,
+  /** This page's address for other people. location.href is a private one that stops working. */
+  get url() { return tag.dataset.url ?? (MODE !== "file" && tag.dataset.app && tag.dataset.id ? `${tag.dataset.app}/a/${tag.dataset.id}` : location.href); },
+  db: collection, batch, room, files, download, api,
   people: (ids: string | string[]) => call("people", { ids: [ids].flat() }),
   /** Publishes a new version of this page from inside it. Editors only. */
   publish: (source: string, note?: string) => call("publish", { html: source, note, base: Number(tag.dataset.v) }),

@@ -21,11 +21,6 @@ export const CONTENT_SCHEME = env.CONTENT_SCHEME ?? (APP_URL.startsWith("https")
 export const contentOrigin = (id: string) => `${CONTENT_SCHEME}://${id}.${CONTENT_HOST}`;
 
 export const MAIL_FROM = env.MAIL_FROM ?? `${PRODUCT} <hello@localhost>`;
-export const ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY;
-export const ANTHROPIC_BASE_URL = env.ANTHROPIC_BASE_URL;
-export const STUDIO_MODEL = env.STUDIO_MODEL ?? "claude-opus-5-6";
-export const STUDIO_EFFORT = (env.STUDIO_EFFORT ?? "high") as "low" | "medium" | "high" | "xhigh" | "max";
-export const PAGE_AI_MODEL = env.PAGE_AI_MODEL ?? "claude-opus-5-6";
 export const ADMIN_EMAILS = (env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 /** "open" lets anyone sign up; "invite" only lets in people who already have an account, a share, or an admin email. */
 export const SIGNUPS = env.SIGNUPS ?? "open";
@@ -51,5 +46,4 @@ export const LIMITS = {
   docBytes: 256 * 1024,
   dataBytesPerPage: mb("MAX_DATA_MB", 100),
   guestPages: Number(env.GUEST_PAGES ?? 25),
-  aiCallsPerViewerHour: Number(env.AI_CALLS_PER_VIEWER_HOUR ?? 40),
 };

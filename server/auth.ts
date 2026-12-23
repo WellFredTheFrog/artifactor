@@ -5,7 +5,7 @@ import { ADMIN_EMAILS, APP_URL, PRODUCT, SIGNUPS } from "./config.ts";
 import { batch, one, platform, q } from "./platform.ts";
 import { limit, newId, Oops, secretToken, sha256 } from "./util.ts";
 
-export interface User { id: string; email: string | null; name: string; guest: number; admin: number; ai_key: string | null; made: number }
+export interface User { id: string; email: string | null; name: string; guest: number; admin: number; made: number }
 
 const secure = APP_URL.startsWith("https");
 // The __Host- prefix stops any other subdomain from planting a cookie here.

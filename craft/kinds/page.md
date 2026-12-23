@@ -1,1 +1,1 @@
-Kind: page. One thing, told well. Lead with the substance, let the length follow the content, and end where it ends: no closing slogan, no footer of dead links.
+Kind: page. One thing, told well. The first screen carries both the substance and the idea: a title set large, the one fact or action people came for, and something to look at that is made of this subject. Let the length follow the content, change the pace at least once on the way down, and end where it ends: no closing slogan, no footer of dead links.

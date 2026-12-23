@@ -1,4 +1,3 @@
-import { ask, type AskInput } from "./ai.ts";
 import { atLeast, type Role } from "./access.ts";
 import type { User } from "./auth.ts";
 import { unwrap, type Person, type Who } from "./hub.ts";
@@ -18,7 +17,10 @@ export async function people(ids: string[]): Promise<Record<string, Person>> {
   return Object.fromEntries(rows.map((u) => [u.id, person(u)]));
 }
 
-export interface Caller { pageId: string; userId: string; role: Role; manifest: Manifest; readOnly?: boolean; onText?: (t: string) => void; signal?: AbortSignal }
+export interface Caller { pageId: string; userId: string; role: Role; manifest: Manifest; readOnly?: boolean }
+
+/** Pages written elsewhere may still try, so they get an answer they can show. */
+const NO_MODEL = "This server has no AI model, so pages can't ask one.";
 
 /** What page code can ask the service for, apart from live updates, which go through the hub's socket. */
 export async function pageOp(c: Caller, op: string, x: any): Promise<unknown> {
@@ -32,11 +34,7 @@ export async function pageOp(c: Caller, op: string, x: any): Promise<unknown> {
     case "room.join": { const u = await one<User>("select * from users where id = ?", [c.userId]); return { self: "me", peers: [{ id: "me", user: u ? person(u) : null, state: null }] }; }
     case "me": { const u = (await one<User>("select * from users where id = ?", [c.userId]))!; return { ...person(u), role: c.role, can: abilities(c.role) }; }
     case "people": return people(x.ids);
-    case "ai.ask": {
-      mutating();
-      const p = (await one<{ owner_id: string }>("select owner_id from pages where id = ?", [c.pageId]))!;
-      return ask(p.owner_id, c.userId, c.pageId, x as AskInput, c.onText ?? (() => {}), c.signal);
-    }
+    case "ai.ask": throw new Oops(503, "no_model", NO_MODEL);
     case "publish": {
       mutating();
       const u = (await one<User>("select * from users where id = ?", [c.userId]))!;

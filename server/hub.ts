@@ -169,7 +169,8 @@ export class PageHub {
     const rule = this.rule(input.collection);
     const params: unknown[] = [input.collection];
     let sql = "select * from docs where collection = ?";
-    if (rule.read === "own" || rule.read === "author") { sql += " and by_user = ?"; params.push(who.id); }
+    // "own" mirrors writing: each person sees what they added, and whoever runs the page sees it all. "author" is nobody else, ever.
+    if (rule.read === "author" || (rule.read === "own" && RANK[who.role] < RANK.editor)) { sql += " and by_user = ?"; params.push(who.id); }
     else if (RANK[who.role] < RANK[rule.read]) throw new Oops(403, "not_allowed", `Only people with ${rule.read} access can read "${input.collection}".`);
     const col = (field: string) => {
       if (field === "id") return "id";

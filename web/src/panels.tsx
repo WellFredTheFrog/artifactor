@@ -5,13 +5,13 @@ import { Avatar, Button, Icon, Switch, useApp, useDo } from "./ui.tsx";
 
 export const PanelHead = ({ title, onClose, children }: { title: string; onClose: () => void; children?: ReactNode }) => <header className="phead"><h2>{title}</h2>{children}<Button look="bare" icon="close" aria-label="Close" onClick={onClose} /></header>;
 
-export function Comments({ info, threads, active, setActive, draft, setDraft, pick, reload, lost, onClose, toStudio }: { info: Opened; threads: Thread[]; active: string | null; setActive: (t: string | null) => void; draft: { anchor: Anchor } | null; setDraft: (d: { anchor: Anchor } | null) => void; pick: () => void; reload: () => void; lost: string[]; onClose: () => void; toStudio: (t: Thread) => void }) {
+export function Comments({ info, threads, active, setActive, draft, setDraft, pick, reload, lost, onClose, toAgent }: { info: Opened; threads: Thread[]; active: string | null; setActive: (t: string | null) => void; draft: { anchor: Anchor } | null; setDraft: (d: { anchor: Anchor } | null) => void; pick: () => void; reload: () => void; lost: string[]; onClose: () => void; toAgent: (t: Thread) => void }) {
   const [text, setText] = useState(""), [old, setOld] = useState(false), [busy, run] = useDo();
   const list = threads.filter((t) => (old ? t.resolved : !t.resolved)), done = threads.filter((t) => t.resolved).length;
   const send = () => run(async () => { const r = await api<{ id: string }>(`/pages/${info.page.id}/threads`, { body: text, anchor: draft?.anchor }); setText(""); setDraft(null); reload(); setActive(r.id); });
   return <><PanelHead title="Comments" onClose={onClose} />
     <div className="pbody">
-      {list.map((t) => <ThreadCard key={t.id} t={t} on={t.id === active} open={() => setActive(t.id === active ? null : t.id)} info={info} reload={reload} lost={lost.includes(t.id)} toStudio={() => toStudio(t)} />)}
+      {list.map((t) => <ThreadCard key={t.id} t={t} on={t.id === active} open={() => setActive(t.id === active ? null : t.id)} info={info} reload={reload} lost={lost.includes(t.id)} toAgent={() => toAgent(t)} />)}
       {!list.length && <p className="quiet pad">{old ? "Nothing resolved yet." : "No comments yet. Point at something on the page, or write about the whole of it."}</p>}
       {done > 0 && <button className="linkish pad" onClick={() => setOld(!old)}>{old ? "Back to open comments" : `Show ${done} resolved`}</button>}
     </div>
@@ -21,14 +21,14 @@ export function Comments({ info, threads, active, setActive, draft, setDraft, pi
       <div className="row"><Button icon="target" onClick={pick}>Point at it</Button><Button look="solid" type="submit" busy={busy} disabled={!text.trim()}>Comment</Button></div>
     </form></>;
 }
-function ThreadCard({ t, on, open, info, reload, lost, toStudio }: { t: Thread; on: boolean; open: () => void; info: Opened; reload: () => void; lost: boolean; toStudio: () => void }) {
+function ThreadCard({ t, on, open, info, reload, lost, toAgent }: { t: Thread; on: boolean; open: () => void; info: Opened; reload: () => void; lost: boolean; toAgent: () => void }) {
   const [text, setText] = useState(""), [busy, run] = useDo(), mine = t.author.id === info.me.id;
   const act = (b: any, m?: string) => run(async () => { await api(`/threads/${t.id}`, b, m); setText(""); reload(); });
   return <article className={`thread ${on ? "on" : ""}`}>
     <button className="tline" onClick={open} aria-expanded={on}><b className="pin" style={{ background: t.author.color }}>{t.n}</b><span>{t.anchor?.quote ? `“${t.anchor.quote.slice(0, 60)}”` : t.anchor?.text?.slice(0, 60) || (t.anchor ? "A spot on the page" : "The whole page")}{lost && t.anchor && <em> (no longer on the page)</em>}</span></button>
     {(on ? t.comments : t.comments.slice(0, 1)).map((c) => <div className="msg" key={c.id}><Avatar p={c.author} size={24} /><div><p className="by">{c.author.name}{c.via === "agent" && <span className="tag">agent</span>} <time>{ago(c.made)}</time></p><p className="said">{c.body}</p></div></div>)}
     {!on && t.comments.length > 1 && <button className="linkish more" onClick={open}>{t.comments.length - 1} more</button>}
-    {on && <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) act({ body: text }); }}><input aria-label="Reply" placeholder="Reply" value={text} onChange={(e) => setText(e.target.value)} /><div className="row">{info.can.edit && !t.resolved && <Button small icon="spark" onClick={toStudio}>Hand to Studio</Button>}{(info.can.edit || mine) && <Button small icon={t.resolved ? "undo" : "check"} busy={busy} onClick={() => act({ resolved: !t.resolved })}>{t.resolved ? "Reopen" : "Resolve"}</Button>}{(info.can.own || mine) && <Button small look="bare" icon="trash" aria-label="Delete" onClick={() => act(undefined, "DELETE")} />}</div></form>}
+    {on && <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) act({ body: text }); }}><input aria-label="Reply" placeholder="Reply" value={text} onChange={(e) => setText(e.target.value)} /><div className="row">{info.can.edit && !t.resolved && <Button small icon="copy" onClick={toAgent}>Copy for your agent</Button>}{(info.can.edit || mine) && <Button small icon={t.resolved ? "undo" : "check"} busy={busy} onClick={() => act({ resolved: !t.resolved })}>{t.resolved ? "Reopen" : "Resolve"}</Button>}{(info.can.own || mine) && <Button small look="bare" icon="trash" aria-label="Delete" onClick={() => act(undefined, "DELETE")} />}</div></form>}
   </article>;
 }
 
@@ -36,7 +36,7 @@ export function History({ info, preview, look, onClose }: { info: Opened; previe
   const { data } = useLoad<{ versions: { n: number; via: string; note: string; made: number; author: Person | null; thumb?: string; issues: number | null }[] }>(`/pages/${info.page.id}/versions`, [info.page.live]);
   const [cmp, setCmp] = useState<[number, number] | null>(null);
   const v = data?.versions ?? [];
-  const VIA: Record<string, string> = { agent: "an agent", api: "the API", app: "the editor", studio: "Studio", page: "the page itself" };
+  const VIA: Record<string, string> = { agent: "an agent", api: "the API", app: "the editor", page: "the page itself" };
   return <><PanelHead title="History" onClose={onClose} /><div className="pbody"><ol className="versions">{v.map((x, i) => <li key={x.n} className={(preview ?? info.page.live) === x.n ? "on" : ""}>
     <button onClick={() => look(x.n === info.page.live ? null : x.n)}>{x.thumb ? <img src={shot(x.thumb)} alt="" loading="lazy" /> : <span className="noshot" />}<span><b>{x.note || `Version ${x.n}`}</b><small>{x.n === info.page.live ? "Live. " : ""}{x.author?.name ?? "Someone"}{VIA[x.via] ? ` with ${VIA[x.via]}` : ""}, {ago(x.made)}</small></span></button>
     {v[i + 1]?.thumb && x.thumb && <Button small look="bare" onClick={() => setCmp([i + 1, i])}>Compare</Button>}</li>)}</ol></div>
@@ -61,7 +61,7 @@ export function Tweaks({ info, tell, onClose }: { info: Opened; tell: (m: any) =
     <div className="compose row"><Button disabled={!dirty} onClick={() => { for (const i of Object.keys(vals)) { const t = list[Number(i)]; tell({ ev: "tweak", var: t.var, attr: t.attr, value: t.set || t.attr ? t.value ?? null : null, unit: t.type === "range" ? t.unit : undefined }); } set({}); }}>Reset</Button><Button look="solid" busy={busy} disabled={!dirty} onClick={() => run(async () => { await api(`/pages/${info.page.id}/tweaks`, { values: vals }); set({}); }, "Saved for everyone")}>Save for everyone</Button></div></>;
 }
 
-export function ProofPanel({ info, proof, setProof, problems, onClose, toStudio }: { info: Opened; proof: Proof | null; setProof: (p: Proof) => void; problems: string[]; onClose: () => void; toStudio: (t: string) => void }) {
+export function ProofPanel({ info, proof, setProof, problems, onClose, toAgent }: { info: Opened; proof: Proof | null; setProof: (p: Proof) => void; problems: string[]; onClose: () => void; toAgent: (t: string) => void }) {
   const [busy, run] = useDo(), [view, setView] = useState("desktop");
   const bad = proof?.issues.filter((i) => i.level === "error") ?? [], warn = proof?.issues.filter((i) => i.level !== "error") ?? [];
   const Row = ({ i }: { i: Proof["issues"][0] }) => <li><Icon name={i.level === "error" ? "warn" : "eye"} size={17} /><div>{i.say}{i.where?.length ? <small>{i.where.slice(0, 3).join(", ")}{(i.count ?? 0) > 3 ? `, and ${i.count! - 3} more` : ""}</small> : null}</div></li>;
@@ -76,7 +76,7 @@ export function ProofPanel({ info, proof, setProof, problems, onClose, toStudio 
     </>}
       {problems.length > 0 && <><h3>Seen while you had it open</h3><ul className="issues">{problems.map((s, k) => <li key={k}><Icon name="code" size={17} /><div>{s}</div></li>)}</ul></>}
     </div>
-    {proof && bad.length + warn.length > 0 && <div className="compose"><Button look="solid" icon="spark" onClick={() => toStudio(`Fix these problems, and change nothing else:\n${[...bad, ...warn].map((i) => `- ${i.say}${i.where?.length ? ` (${i.where.slice(0, 3).join("; ")})` : ""}`).join("\n")}`)}>Fix these in Studio</Button></div>}</>;
+    {proof && bad.length + warn.length > 0 && <div className="compose"><Button look="solid" icon="copy" onClick={() => toAgent(`Fix these problems, and change nothing else:\n${[...bad, ...warn].map((i) => `- ${i.say}${i.where?.length ? ` (${i.where.slice(0, 3).join("; ")})` : ""}`).join("\n")}`)}>Copy these for your agent</Button></div>}</>;
 }
 
 export function Data({ id, onClose }: { id: string; onClose: () => void }) {

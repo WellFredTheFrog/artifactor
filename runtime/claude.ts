@@ -85,10 +85,9 @@ export function installClaude(af: Artifactor) {
     };
   }
 
-  const sample = async (input: any, o: any = {}) => {
-    const messages = typeof input === "string" ? input : Array.isArray(input) ? input : (input.messages ?? input.prompt);
-    const r = await call("ai.ask", { prompt: messages, system: o.system ?? input.system, schema: o.schema }, { onText: o.onText ?? o.onDelta, signal: o.signal });
-    return { text: r.text, truncated: !!r.truncated, value: r.value };
+  /** There's no model here. Pages that ask one get an error that says so, which most of them show. */
+  const sample = async (..._: any[]): Promise<any> => {
+    throw await call("ai.ask").catch((e) => e);
   };
   const uploads = { upload: async (f: any, o: any = {}) => af.files.upload(f, o.name ?? f.name), list: af.files.list, delete: af.files.remove, remove: af.files.remove, url: (id: string) => `/_blob/${id}` };
   const self = { get canEdit() { return af.me.can.edit; }, publish: (x: any, note?: string) => af.publish(typeof x === "string" ? x : x.html ?? x.content, note), get version() { return Number(document.querySelector<HTMLScriptElement>("script[data-v]")?.dataset.v ?? 1); } };
@@ -101,7 +100,7 @@ export function installClaude(af: Artifactor) {
       me: async () => { await af.ready; return { id: af.me.id, name: af.me.name, avatarUrl: null, email: null, isOwner: af.me.can.own, canEdit: af.me.can.edit }; },
       profiles: async (ids: string[]) => Object.fromEntries(Object.entries(await af.people(ids).catch(() => ({}))).map(([k, v]: any) => [k, { ...v, avatarUrl: null, email: null }])), search: async () => [],
     }),
-    sample: () => Object.assign(sample, { json: async (i: any, o: any) => (await sample(i, { ...o, schema: o?.schema ?? { type: "object", additionalProperties: true } })).value, limits: async () => ({ remaining: null }) }),
+    sample: () => Object.assign(sample, { json: sample, limits: async () => ({ remaining: null }) }),
     assets: () => uploads, files: () => uploads,
     downloads: () => ({ save: (name: string, data: any, type?: string) => af.download(name, data, type), download: (name: string, data: any, type?: string) => af.download(name, data, type) }),
     artifact: () => self, self: () => self,
@@ -109,7 +108,7 @@ export function installClaude(af: Artifactor) {
   };
   const claude = {
     use(name: string) { const t = table[name]; if (!t) return Promise.reject(new Error(`"${name}" isn't available on this service.`)); const v = t(); return typeof v === "function" ? Object.assign(Promise.resolve(v), {}) : readyThen(v); },
-    complete: async (p: any) => (await sample(p)).text,
+    complete: sample,
     hot: { data: {} as any, dispose(fn: (d: any) => void) { af.keep(() => { const d = {}; fn(d); return d; }, (d) => Object.assign(claude.hot.data, d)); }, accept() {}, get: () => claude.hot.data },
   };
   // Waits until we know who's looking, but can also be used straight away.

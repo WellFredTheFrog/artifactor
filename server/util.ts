@@ -86,7 +86,7 @@ export function cleanPath(p: string) {
   return s;
 }
 
-const pause = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); (t as { unref?(): void }).unref?.(); });
+export const pause = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); (t as { unref?(): void }).unref?.(); });
 /** Runs one task at a time per key, in order. */
 const chains = new Map<string, Promise<unknown>>();
 export function serial<T>(key: string, fn: () => Promise<T>): Promise<T> {

@@ -8,9 +8,13 @@ if (!url || !token) { console.error("Usage: node scripts/seed.mjs URL TOKEN [--p
 const call = async (path, body, method = body ? "POST" : "GET") => { const r = await fetch(`${url}/api${path}`, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: body && JSON.stringify(body) }), j = await r.json(); if (!r.ok) throw new Error(`${path}: ${j.error?.message}`); return j; };
 const mine = (await call("/pages?limit=200")).pages;
 const save = async (shots, name) => { if (!pictures) return; await mkdir("web/public/showcase", { recursive: true }); for (const [k, v] of Object.entries({ desktop: "", phone: ".phone" })) if (shots?.[k]) await writeFile(`web/public/showcase/${name}${v}.jpg`, Buffer.from(await (await fetch(shots[k])).arrayBuffer())); };
+/** Looks at a page once more: the same answer as publishing gives, with addresses for its pictures. */
+const again = async (id) => { const { proof } = await call(`/pages/${id}/proof`, {}); return { ...proof, shots: Object.fromEntries(Object.entries(proof?.shots ?? {}).map(([k, h]) => [k, `${url}/shot/${h}.jpg`])) }; };
 const put = async (file, o = {}) => {
   const html = await readFile(`showcase/${file}.html`, "utf8"), had = mine.find((p) => p.slug === (o.slug ?? file) || (!p.slug && p.about === `${o.slug ?? file} (demo)`));
   const r = had ? await call(`/pages/${had.id}`, { html, brand: o.brand ?? "none" }, "PUT") : await call("/pages", { html, kind: o.kind, about: o.slug || /^(before|after)$/.test(file) ? `${o.slug ?? file} (demo)` : undefined, brand: o.brand ?? "none" });
+  // An unchanged page keeps the check it had, so for new pictures it's looked at again.
+  if (pictures && had) r.proof = await again(r.id);
   await save(r.proof?.shots, o.slug ?? file);
   const bad = r.proof?.issues ?? [];
   console.log(`${file.padEnd(14)} ${r.url}  ${bad.length ? bad.map((i) => i.say).join(" ") : "clean"}`);
@@ -24,7 +28,7 @@ const made = await each(SHOW, async ([file, kind]) => {
   const r = await put(file, { kind });
   if (file === "potluck" && r.fresh) {
     await call(`/pages/${r.id}/data`, { writes: DISHES.map(([dish, course, veg, from]) => ({ op: "add", collection: "dishes", data: { dish, course, veg: !!veg, from } })) });
-    await save(Object.fromEntries(Object.entries((await call(`/pages/${r.id}/proof`, {})).proof?.shots ?? {}).map(([k, h]) => [k, `${url}/shot/${h}.jpg`])), file);
+    await save((await again(r.id)).shots, file);
   }
   return r;
 });

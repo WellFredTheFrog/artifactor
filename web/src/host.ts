@@ -1,4 +1,4 @@
-import { api, lines, type Opened, type Person } from "./api.ts";
+import { api, type Opened, type Person } from "./api.ts";
 
 /**
  * Runs a page in its frame and speaks for it. The frame sits on another origin and holds no
@@ -21,7 +21,6 @@ export class PageHost {
   private queue: string[] = [];
   private seq = 0;
   private waiting = new Map<number, { win: Window | null; i: number; again?: string }>();
-  private running = new Map<string, AbortController>();
   private snap = new Map<number, (k: any) => void>();
   private dead = false;
   private keep: any = null;
@@ -30,7 +29,7 @@ export class PageHost {
   info!: Opened;
 
   constructor(private box: HTMLElement, private on: Partial<HostEvents>) { addEventListener("message", this.hear); }
-  destroy() { this.dead = true; removeEventListener("message", this.hear); this.ws?.close(); this.running.forEach((c) => c.abort()); this.box.replaceChildren(); }
+  destroy() { this.dead = true; removeEventListener("message", this.hear); this.ws?.close(); this.box.replaceChildren(); }
 
   /** Shows a page. When one is already showing, the new one loads behind it and takes over with its state. */
   show(info: Opened, o: { swap?: boolean } = {}) {
@@ -72,7 +71,6 @@ export class PageHost {
     if (!next && !cur) return;
     const win = e.source as Window;
     if (m.i) return this.op(win, m.i, m.op, m.x ?? {});
-    if (m.op === "cancel") return this.running.get(`${m.x?.i}`)?.abort();
     switch (m.ev) {
       case "hello": { const keep = next ? await this.snapshot() : this.keep; this.keep = null; return this.post(win, { ev: "hello", me: this.info.me, theme: this.theme, keep }); }
       case "ready": if (m.title) this.on.loaded?.(m.title); return;
@@ -104,12 +102,6 @@ export class PageHost {
       if (op === "files.upload") {
         const r = await fetch(`/api/pages/${id}/uploads?name=${encodeURIComponent(x.name)}`, { method: "POST", headers: { "content-type": x.type || "application/octet-stream" }, body: x.data }), j = await r.json();
         return answer(r.ok ? { ok: 1, r: j } : { ok: 0, code: j.error.code, message: j.error.message });
-      }
-      if (op === "ai.ask") {
-        const stop = new AbortController();
-        this.running.set(`${i}`, stop);
-        try { await lines(`/pages/${id}/op`, { op, x }, (m) => answer(m), stop.signal); } finally { this.running.delete(`${i}`); }
-        return;
       }
       answer(await api(`/pages/${id}/op`, { op, x }));
     } catch (e: any) { if (e.name !== "AbortError") answer({ ok: 0, code: e.code ?? "error", message: e.message }); }

@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How did the launch go?</title>
-<meta name="description" content="A board to fill in together: what to keep, what to change, what to try.">
-<link href="https://fonts.googleapis.com/css2?family=Gantari:wght@500;700&display=swap" rel="stylesheet">
-<style>:root{--font-body:Gantari,system-ui,sans-serif;--font-display:Gantari,system-ui,sans-serif}</style>
+<meta name="description" content="A board to fill in together: what to keep, what hurt, and what we'll try next.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#3a1540;--surface:#4b2152;--ink:#fff3f0;--muted:#dcbfd9;--line:#6d4274;--accent:#ff7a59;--on-accent:#2a0d2f;--accent-2:#ffd34d;--c1:#ff7a59;--c2:#ffd34d;--c3:#74e0bd;--c4:#8fc4ff;--font-display:"Bricolage Grotesque",sans-serif;--font-body:"Bricolage Grotesque",sans-serif;--display-weight:800;--display-tracking:-.045em}
+</style>
+<script type="application/json" id="artifactor">{"theme":"dark"}</script>
 <script src="/_kit/board.js"></script>
 </head>
-<body><af-board><script type="application/json">[
-{"id":"how","type":"text","x":0,"y":-150,"w":900,"h":70,"text":"Add a note anywhere. Yellow happened, pink hurt, green is an idea."},
-{"id":"f1","type":"frame","x":0,"y":0,"w":520,"h":620,"text":"What went well?"},
-{"id":"f2","type":"frame","x":560,"y":0,"w":520,"h":620,"text":"What got in the way?"},
-{"id":"f3","type":"frame","x":1120,"y":0,"w":620,"h":620,"text":"What will we try?"},
-{"id":"a","type":"note","x":36,"y":44,"text":"The pilot group found the login bug, not our customers","color":0},
-{"id":"b","type":"note","x":270,"y":74,"text":"One person answered every question on day one","color":0},
-{"id":"c","type":"note","x":60,"y":310,"text":"Rolled back in four minutes when we had to","color":0},
-{"id":"d","type":"note","x":596,"y":50,"text":"Release notes written the night before","color":1},
-{"id":"e","type":"note","x":830,"y":90,"text":"Nobody knew who could say stop","color":1},
-{"id":"g","type":"box","x":1160,"y":70,"w":230,"h":104,"text":"Name one person who can stop a launch","color":0},
-{"id":"h","type":"note","x":1450,"y":300,"text":"Draft the notes before the code is finished?","color":2},
-{"id":"i","type":"diamond","x":1510,"y":62,"w":190,"h":124,"text":"Did it help?"},
-{"id":"j","type":"arrow","from":"e","to":"g","w":0,"h":0,"text":"so"},
-{"id":"k","type":"arrow","from":"g","to":"i","w":0,"h":0,"text":"later"}
-]</script></af-board></body>
+<body><af-board label="Launch retrospective" votes><script type="application/json">
+{"items":[
+{"type":"title","text":"How did the launch go?","size":104},
+{"type":"text","text":"Add a note anywhere, then vote for the ones that matter most to you.","size":26},
+{"id":"keep","type":"frame","text":"Keep\nWhat went well","cols":2},
+{"id":"hurt","type":"frame","text":"Hurt\nWhat got in the way","cols":2},
+{"id":"try","type":"frame","text":"Try\nWhat we do about it","flow":"down"},
+{"id":"k1","type":"note","in":"keep","color":"yellow","text":"The pilot group found the login bug, not our customers","votes":["a","b","c","d"]},
+{"id":"k2","type":"note","in":"keep","color":"yellow","text":"One person answered every question on day one"},
+{"id":"k3","type":"note","in":"keep","color":"yellow","text":"Rolled back in four minutes when we had to","votes":["a","b"]},
+{"id":"k4","type":"note","in":"keep","color":"yellow","text":"Nobody worked the weekend","votes":["c"]},
+{"id":"h2","type":"note","in":"hurt","color":"pink","text":"Release notes written the night before","votes":["b","d"]},
+{"id":"h1","type":"note","in":"hurt","color":"pink","text":"Nobody knew who could say stop","votes":["a","b","c","d","e"]},
+{"id":"h3","type":"note","in":"hurt","color":"pink","text":"Sales heard about it from a customer"},
+{"id":"t1","type":"round","in":"try","text":"Name who can stop a launch\nOne person, on the plan","look":"solid","color":"green"},
+{"id":"t2","type":"box","in":"try","text":"Write the notes first\nBefore the code is finished"},
+{"id":"t3","type":"box","in":"try","text":"Tell sales a week ahead"},
+{"id":"t4","type":"diamond","in":"try","text":"Did it help?","color":"yellow"}
+],"arrows":["t1 -> t2","t2 -> t3","t3 -> t4: next launch","h1 -> t1: so"]}
+</script></af-board></body>
 </html>

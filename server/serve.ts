@@ -2,6 +2,7 @@ import { APP_ORIGIN, APP_URL, CONTENT_HOST, contentOrigin } from "./config.ts";
 import type { Page } from "./access.ts";
 import { getBlob } from "./blobs.ts";
 import { brandCss } from "./brands.ts";
+import { lookCss } from "./craft.ts";
 import { pageOp } from "./ops.ts";
 import { getVersion, type Version } from "./pages.ts";
 import { one, platform } from "./platform.ts";
@@ -85,6 +86,7 @@ export async function serveContent(req: Request, host: string): Promise<Response
   }
   if (req.method !== "GET" && req.method !== "HEAD") return text(405, "Read only.");
 
+  if (/(^|\/)_kit\/mona\.woff2$/.test(path)) { const f = await platform().asset("fonts/mona.woff2"); return f ? new Response(f.body as BodyInit, { headers: { "content-type": "font/woff2", "cache-control": FOREVER, "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin", "x-content-type-options": "nosniff" } }) : text(404, "No such font."); }
   const fixed = path.match(/(?:^|\/)_(rt|kit)\/([a-z]+)(?:\.([a-f0-9]{12}))?\.js$/);
   if (fixed) {
     const file = await platform().asset(fixed[1] === "rt" ? "assets/rt.js" : `assets/kit-${fixed[2]}.js`);
@@ -99,6 +101,8 @@ export async function serveContent(req: Request, host: string): Promise<Response
     const css = await brandCss(brand[1], brand[2] ? Number(brand[2]) : undefined);
     return css === null ? text(404, "No such brand.") : new Response(css, { headers: { "content-type": "text/css; charset=utf-8", "cache-control": brand[2] ? FOREVER : "no-cache", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } });
   }
+  const worn = path.match(/(?:^|\/)_look\/([a-z-]+)(\.frame)?\.css$/);
+  if (worn) { const css = await lookCss(worn[1], !!worn[2]); return new Response(css ?? `/* There is no look called "${worn[1]}". */`, { status: css === null ? 404 : 200, headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" } }); }
   const up = path.match(/(?:^|\/)_blob\/([a-z0-9.]+)$/);
   if (up) {
     const row = await one("select * from uploads where (id = ? and (page_id = ? or brand_id is not null)) or id = ?", [up[1], id, `${id}.${up[1]}`]);
@@ -142,16 +146,19 @@ export async function render(html: string, o: { id: string; v: number; mode: Mod
   if (o.mode === "edit") html = annotate(html);
   const info = readPage(html);
   const rt = await platform().asset("assets/rt.js");
-  const rev = o.brand ? (await one<{ rev: number }>("select rev from brands where id = ?", [o.brand]))?.rev : null;
+  const worn = o.brand ? await one<{ rev: number; spec: string }>("select rev, spec from brands where id = ?", [o.brand]) : null, rev = worn?.rev, own = worn && JSON.parse(worn.spec).theme;
   const head = [
     info.hasViewport ? "" : '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<script src="/_rt/rt${rt ? `.${rt.tag}` : ""}.js" data-app="${escapeHtml(APP_ORIGIN)}" data-id="${o.id}" data-v="${o.v}" data-mode="${o.mode}"${info.usesClaude ? " data-claude" : ""}${o.manifest.theme && o.manifest.theme !== "auto" ? ` data-theme="${o.manifest.theme}"` : ""}${tweakAttrs(o.manifest)}></script>`,
+    `<script src="/_rt/rt${rt ? `.${rt.tag}` : ""}.js" data-app="${escapeHtml(APP_ORIGIN)}" data-id="${o.id}" data-v="${o.v}" data-mode="${o.mode}"${info.usesClaude ? " data-claude" : ""}${o.manifest.theme && o.manifest.theme !== "auto" ? ` data-theme="${o.manifest.theme}"` : own && own !== "auto" ? ` data-own="${own}"` : ""}${tweakAttrs(o.manifest)}></script>`,
     rev ? `<link rel="stylesheet" href="/_brand/${o.brand}.${rev}.css" data-af-brand>` : "",
-    tweakCss(o.manifest),
+    PRINT, tweakCss(o.manifest),
   ].join("");
   const out = html.slice(0, info.headAt) + head + html.slice(info.headAt);
   return info.hasDoctype ? out : `<!doctype html>${out}`;
 }
+
+/** On paper, headings stay with what they introduce and nothing small is cut in two. Anything the page says about print wins. */
+const PRINT = "<style data-af-print>@media print{:where(h1,h2,h3,h4){break-after:avoid;break-inside:avoid}:where(figure,tr,svg,img,canvas,blockquote,li,af-chart,af-stat,af-board,.card){break-inside:avoid}:where(:has(>:is(h1,h2,h3)):not(:has(>:not(h1,h2,h3,h4,p,small,span)))){break-inside:avoid;break-after:avoid}:where(p){orphans:3;widows:3}:where(thead){display:table-header-group}:where(html){print-color-adjust:exact;-webkit-print-color-adjust:exact}:where(details)::details-content{content-visibility:visible!important;block-size:auto!important;opacity:1!important}}</style>";
 
 /** Attribute tweaks someone has saved, for the runtime to put on the root element. */
 export const tweakAttrs = (m: Manifest) => { const set = (m.tweaks ?? []).filter((t) => t.set && t.attr && t.value !== undefined); return set.length ? ` data-attrs="${escapeHtml(JSON.stringify(Object.fromEntries(set.map((t) => [t.attr, t.value]))))}"` : ""; };
@@ -168,7 +175,11 @@ export async function sendFile(req: Request, hash: string, type: string, cache: 
   if (req.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { etag: tag } });
   const body = await getBlob(hash);
   if (!body) return text(404, "That file is missing.");
-  const headers: Record<string, string> = { "content-type": type, etag: tag, "cache-control": cache, "accept-ranges": "bytes", "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin", ...extra };
+  return ranged(req, body, { "content-type": type, etag: tag, "cache-control": cache, "x-content-type-options": "nosniff", "cross-origin-resource-policy": "cross-origin", ...extra });
+}
+/** The whole of a file, or the part that was asked for. Safari won't play a video without this. */
+export function ranged(req: Request, body: Uint8Array, headers: Record<string, string>): Response {
+  headers = { "accept-ranges": "bytes", ...headers };
   const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (range[1] || range[2])) {
     const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));

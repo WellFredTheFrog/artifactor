@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, useLoad, type Opened, type PageInfo } from "./api.ts";
+import { api, useLoad, type Brand, type Opened, type PageInfo } from "./api.ts";
 import { Button, Copy, Dialog, Field, Icon, Link, Switch, useApp, useDo } from "./ui.tsx";
 
 const ROLES = [["viewer", "Can view"], ["commenter", "Can comment"], ["contributor", "Can add to it"], ["editor", "Can edit"]] as const;
@@ -25,6 +25,19 @@ export function Share({ info, onClose, onChange }: { info: Opened; onClose: () =
       {p.visibility === "public" && <div className="toggle"><span><b>List in Explore</b><small>On this server's public page.</small></span><Switch label="List in Explore" on={p.listed} disabled={me?.guest} set={(v) => save({ listed: v })} /></div>}
       {p.visibility !== "private" && <Field label="Embed">{(id) => <div className="row"><input id={id} readOnly value={`<iframe src="${p.url.replace("/a/", "/embed/")}" width="100%" height="600" style="border:0" allow="fullscreen"></iframe>`} onFocus={(e) => e.target.select()} /><Copy text={`<iframe src="${p.url.replace("/a/", "/embed/")}" width="100%" height="600" style="border:0" allow="fullscreen"></iframe>`} label="" /></div>}</Field>}
     </div>}
+  </Dialog>;
+}
+
+/** Which brand the page wears. A change shows behind the dialog at once, and in every open window. */
+export function Dress({ info, onClose, onChange }: { info: Opened; onClose: () => void; onChange: () => void }) {
+  const { data, reload } = useLoad<{ brands: Brand[] }>("/brands"), [url, setUrl] = useState(""), [busy, run] = useDo(), now = info.brand?.id ?? null;
+  const wear = (id: string | null, name?: string) => run(async () => { await api(`/pages/${info.page.id}`, { brand: id }, "PATCH"); onChange(); }, id ? `Now in ${name}` : "Back to its own colours");
+  const read = () => run(async () => { const r = await api<{ brand: Brand }>("/brands", { url }); setUrl(""); reload(); await api(`/pages/${info.page.id}`, { brand: r.brand.id }, "PATCH"); onChange(); }, "Read the site. The page wears it now");
+  return <Dialog title="Brand" onClose={onClose} foot={<><span className="quiet">{info.brand ? <>Changes to {info.brand.name} reach this page by themselves.</> : "This page uses its own colours and type."}</span><Button look="solid" onClick={onClose}>Done</Button></>}>
+    <ul className="dress">{(data?.brands ?? []).map((b) => { const p = b.palettes.light; return <li key={b.id}><button aria-pressed={now === b.id} disabled={busy} onClick={() => wear(b.id, b.name)}><span className="look" style={{ background: p.bg, color: p.ink }} aria-hidden="true"><b style={{ fontWeight: b.spec.shape?.weight, textTransform: b.spec.shape?.caps ? "uppercase" : undefined }}>Aa</b><i style={{ background: p.accent, borderRadius: Math.min(9, b.spec.shape?.button ?? 8) }} /><u>{["accent", "accent-2", "c2", "c3", "ink"].map((k) => <s key={k} style={{ background: p[k] }} />)}</u></span><span>{b.name}</span></button></li>; })}
+      <li><button aria-pressed={!now} disabled={busy} onClick={() => wear(null)}><span className="look none" aria-hidden="true" /><span>No brand</span></button></li></ul>
+    <form className="invite" onSubmit={(e) => { e.preventDefault(); if (url.trim()) read(); }}><input aria-label="Website to read a brand from" placeholder="Or read one from a website: example.com" value={url} onChange={(e) => setUrl(e.target.value)} /><Button type="submit" busy={busy && !!url} disabled={!url.trim()}>{busy && url ? "Reading" : "Read it"}</Button></form>
+    <p className="hint"><Link to="/brands">Edit brands</Link></p>
   </Dialog>;
 }
 

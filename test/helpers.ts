@@ -43,7 +43,7 @@ export interface Seat { ctx: BrowserContext; tab: Tab; page: FrameLocator; probl
 export async function rig(env: Record<string, string> = {}): Promise<Rig> {
   const port = await freePort(), dir = mkdtempSync(join(tmpdir(), "artifactor-test-")), url = `http://localhost:${port}`;
   let log = "";
-  const vars = { ANTHROPIC_API_KEY: "", SHOW_CODES: "on", CHROMIUM_SANDBOX: process.env.CHROMIUM_SANDBOX ?? "off", ...env };
+  const vars = { SHOW_CODES: "on", CHROMIUM_SANDBOX: process.env.CHROMIUM_SANDBOX ?? "off", ...env };
   // The same tests run against either host: ON=cloudflare starts the Worker in Wrangler's local runtime.
   const child: ChildProcess = process.env.ON === "cloudflare"
     ? spawn("node_modules/.bin/wrangler", ["dev", "--local", "--port", String(port), "--inspector-port", "0", "--persist-to", dir, "--show-interactive-dev-session=false", ...Object.entries({ ...vars, APP_URL: url, CONTENT_HOST: `view.localhost:${port}`, SECRET: "for tests", NODE_ENV: "development" }).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", TMPDIR: dir }, stdio: ["ignore", "pipe", "pipe"], detached: true })
@@ -104,3 +104,15 @@ export function onPage(address: string, o: { method?: string; headers?: Record<s
 }
 export const doc = (body: string, manifest?: object, head = "") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Test page</title>${manifest ? `<script type="application/json" id="artifactor">${JSON.stringify(manifest)}</script>` : ""}${head}</head><body>${body}</body></html>`;
 export const until = async (what: () => Promise<boolean> | boolean, ms = 6000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await what()) return true; await new Promise((r) => setTimeout(r, 40)); } return false; };
+/** The agent's tools on a fresh server, and short ways to put a page up and measure something in it. */
+export async function bench(env: Record<string, string> = {}) {
+  const r = await rig(env), ada = await r.as("ada@example.com"), token = await ada.token();
+  const tool = async (name: string, args: object) => { const a = await fetch(`${r.url}/api/tools/${name}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(args) }), b = await a.json(); if (b.error) throw new Error(b.error.message); return { text: b.text as string, images: (b.images ?? []) as unknown[], id: b.id as string }; };
+  return {
+    r, ada, tool,
+    /** Opens a page, does something to it, and hands back what an expression comes to there. */
+    ask: async (html: string, run: string, more: object = {}) => { const p = await ada.page(html), { text } = await tool("look", { id: p.id, run, ...more }), m = text.match(/Value: (.*)/); if (!m) throw new Error(text); return JSON.parse(m[1]); },
+    check: async (html: string, kind = "page") => (await tool("publish", { files: { "index.html": html }, kind, brand: "none" })).text,
+  };
+}
+export const kit = (names: string, body: string, manifest?: object) => doc(body, manifest, names.split(" ").map((k) => `<script src="/_kit/${k}.js"></script>`).join(""));

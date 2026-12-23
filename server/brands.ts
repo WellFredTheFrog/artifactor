@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { User } from "./auth.ts";
 import { contrast, distance, parseColor, toHex, type Rgb } from "./color.ts";
+import { getBlob, hold, putBlob } from "./blobs.ts";
 import { batch, J, one, platform, q } from "./platform.ts";
 import { COLOR_TOKENS, complete, counterpart, declare, SERIES, themed, type ColorToken, type Palette } from "./tokens.ts";
 import { newId, notFound, Oops } from "./util.ts";
@@ -30,10 +31,19 @@ export const BrandSpec = z.object({
   named: z.array(z.object({ name: z.string().regex(/^[\w-]{1,60}$/), value: z.string().max(200).regex(/^[^;{}<>]*$/), usage: z.string().max(200).optional() })).max(200).default([]),
   logo: z.string().max(60).optional(),
   logoDark: z.string().max(60).optional(),
+  /** The colour the logo sits on where it comes from: a header, or the page. */
+  logoPlate: Color.optional(),
+  /** The themes whose page colour would swallow part of the logo. */
+  logoLost: z.array(z.enum(["light", "dark"])).default([]),
+  logoRatio: z.number().min(0.1).max(30).optional(),
+  /** A picture of the website the brand was read from, for agents to look at. */
+  look: z.string().max(60).optional(),
   voice: z.string().max(2000).default(""),
   rules: z.array(z.string().max(300)).max(40).default([]),
   avoid: z.array(z.string().max(300)).max(40).default([]),
   source: z.string().max(300).optional(),
+  /** What a page in this brand opens in. A company whose site is only ever dark has dark pages, until a reader chooses otherwise. */
+  theme: z.enum(["auto", "light", "dark"]).default("auto"),
 });
 export type BrandSpec = z.infer<typeof BrandSpec>;
 export interface Brand { id: string; owner_id: string; name: string; rev: number; spec: BrandSpec; is_default: number; made: number; changed: number }
@@ -66,7 +76,7 @@ export async function saveBrand(u: User, input: { id?: string; name?: string; sp
       id = newId(12);
       const first = !(await one("select 1 from brands where owner_id = ?", [u.id]));
       await batch([
-        ["insert into brands (id, owner_id, name, spec, is_default, made, changed) values (?,?,?,?,?,?,?)", [id, u.id, (input.name ?? "My brand").slice(0, 80), J(spec), Number(first && input.isDefault !== false), now, now]],
+        ["insert into brands (id, owner_id, name, spec, is_default, made, changed) values (?,?,?,?,?,?,?)", [id, u.id, (input.name ?? "My brand").slice(0, 80), J(spec), Number(!!input.isDefault || (first && input.isDefault === undefined)), now, now]],
         ["insert into brand_revs (brand_id, rev, spec, made) values (?, 1, ?, ?)", [id, J(spec), now]],
       ]);
     }
@@ -74,7 +84,7 @@ export async function saveBrand(u: User, input: { id?: string; name?: string; sp
   if (!id) throw new Oops(400, "no_brand", "Say which brand, or send a spec for a new one.");
   const b = await getBrand(u, id);
   if (input.name) await q("update brands set name = ?, changed = ? where id = ?", [input.name.slice(0, 80), now, b.id]);
-  if (input.isDefault !== undefined) await batch([["update brands set is_default = 0 where owner_id = ?", [u.id]], ["update brands set is_default = ? where id = ?", [Number(input.isDefault), b.id]]]);
+  if (input.isDefault !== undefined) await batch([...(input.isDefault ? [["update brands set is_default = 0 where owner_id = ?", [u.id]] as [string, any[]]] : []), ["update brands set is_default = ? where id = ?", [Number(input.isDefault), b.id]]]);
   return getBrand(u, b.id);
 }
 export async function deleteBrand(u: User, ref: string) {
@@ -109,10 +119,18 @@ const stack = (f: z.infer<typeof Font> | undefined, kind: keyof typeof GENERIC) 
 export function palettes(spec: BrandSpec): { light: Palette; dark: Palette } {
   const hasLight = Object.keys(spec.light).length > 0, hasDark = Object.keys(spec.dark).length > 0;
   const light = hasLight || !hasDark ? spec.light : counterpart(spec.dark, "light");
-  const dark = { ...counterpart(light, "dark"), ...spec.dark };
+  const dark = { ...counterpart(light, "dark", spec.named.find((n) => n.name === "band")?.value), ...spec.dark };
   return { light: complete(light, "light"), dark: complete(dark, "dark") };
 }
 
+/** A logo made for a coloured header keeps that colour under it wherever the page is a different one. */
+const s0 = (spec: BrandSpec) => {
+  if (!spec.logo || !spec.logoPlate) return "";
+  // Where the page already has the plate's colour, a plate would only push the logo out of line.
+  const both = palettes(spec), lost = spec.logoLost.filter((t) => (t === "light" || !spec.logoDark) && contrast(parseColor(spec.logoPlate!) ?? [0, 0, 0], parseColor(both[t].bg)!) > 1.08);
+  const plate = (at: string) => `${at} .af-logo:not([data-bare]){padding:.6rem .9rem;border-radius:min(var(--radius),12px);background-color:${spec.logoPlate}}`;
+  return lost.map((t) => `${plate(`:root[data-theme=${t}]`)}@media(prefers-color-scheme:${t}){${plate(`:root:not([data-theme=${t === "light" ? "dark" : "light"}])`)}}`).join("");
+};
 export function compile(spec: BrandSpec): string {
   const { light, dark } = palettes(spec);
   const google = [...new Set(Object.values(spec.fonts).map((f) => f?.google).filter(Boolean))];
@@ -123,16 +141,23 @@ export function compile(spec: BrandSpec): string {
     `--font-display:${stack(display, "display")}`, `--font-body:${stack(spec.fonts.body ?? spec.fonts.display, "body")}`, `--font-mono:${stack(spec.fonts.mono, "mono")}`,
     `--radius:${s.radius}px`, `--radius-button:${s.button}px`, `--border:${line}`, `--display-weight:${s.weight}`, `--display-tracking:${s.tracking}em`,
     ...spec.named.map((n) => `--${n.name}:${n.value}`),
-    ...(spec.logo ? [`--logo:url("/_blob/${spec.logo}")`] : []),
+    ...(spec.logo ? [`--logo:url("/_blob/${spec.logo}")`] : []), ...(spec.logoRatio ? [`--logo-ratio:${spec.logoRatio}`] : []),
   ].join(";");
+  const band = spec.named.some((n) => n.name === "band");
   const darkLogo = spec.logoDark ? `;--logo:url("/_blob/${spec.logoDark}")` : "";
   return `${google.length ? `@import url("https://fonts.googleapis.com/css2?${google.join("&")}&display=swap");\n` : ""}${faces.join("\n")}
 /* Tokens. Doubled :root so the brand wins over a page's own fallback values. */
-${themed(`${declare(light)};${own}`, declare(dark) + darkLogo, ":root:root")}
+${themed(`${declare(light)};${band ? "" : `--band:${light.ink};--on-band:${light.bg};`}${own}`, `${declare(dark)}${band ? `;${spec.named.filter((n) => /^(on-)?band$/.test(n.name)).map((n) => `--${n.name}:${n.value}`).join(";")}` : `;--band:color-mix(in oklab,${dark.bg},${dark.ink} 10%);--on-band:${dark.ink}`}${darkLogo}`, ":root:root")}
 /* Defaults and components, in a layer so any page rule wins. */
 @layer af-brand{
-body{background:var(--bg);color:var(--ink);font-family:var(--font-body)}
-h1,h2,h3{font-family:var(--font-display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);text-wrap:balance${s.caps ? ";text-transform:uppercase" : ""}}
+${parts(s.caps)}
+${s0(spec)}
+}
+`;
+}
+/** What every branded page starts with, and every page that links a look. */
+export const parts = (caps = false) => `body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)}
+h1,h2,h3{font-family:var(--font-display);font-weight:var(--display-weight);letter-spacing:var(--display-tracking);text-wrap:balance${caps ? ";text-transform:uppercase" : ""}}
 a{color:var(--accent-ink)}
 .af-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:44px;padding:.6em 1.25em;border:max(var(--border),1px) solid var(--accent);border-radius:var(--radius-button);background:var(--accent);color:var(--on-accent);font:600 1rem/1.2 var(--font-body);text-decoration:none;cursor:pointer;transition:background .15s,color .15s}
 .af-btn:hover{background:color-mix(in oklab,var(--accent) 88%,var(--ink))}
@@ -142,10 +167,7 @@ a{color:var(--accent-ink)}
 .af-card{background:var(--surface);border:var(--border) solid var(--line);border-radius:var(--radius);padding:1.5rem}
 .af-field{width:100%;min-height:44px;padding:.6em .8em;border:max(var(--border),1px) solid var(--line);border-radius:min(var(--radius),12px);background:var(--surface);color:var(--ink);font:inherit}
 .af-tag{display:inline-block;padding:.2em .6em;border-radius:min(var(--radius),6px);background:color-mix(in oklab,var(--accent) 12%,var(--bg));font-size:.875rem;font-weight:600}
-.af-logo{display:inline-block;width:8rem;height:2rem;background:var(--logo) left center/contain no-repeat}
-}
-`;
-}
+.af-logo{display:inline-block;box-sizing:content-box!important;height:2.25rem;width:fit-content;flex:none;aspect-ratio:var(--logo-ratio,4);background:var(--logo,none) left center/contain no-repeat content-box border-box;vertical-align:middle}`;
 export async function brandCss(id: string, rev?: number): Promise<string | null> {
   const r = rev ? await one<{ spec: string }>("select spec from brand_revs where brand_id = ? and rev = ?", [id, rev]) : await one<{ spec: string }>("select spec from brands where id = ?", [id]);
   return r ? compile(JSON.parse(r.spec)) : null;
@@ -155,11 +177,11 @@ export async function brandCss(id: string, rev?: number): Promise<string | null>
 export function contract(b: Brand): string {
   const { light, dark } = palettes(b.spec), s = b.spec;
   const row = (k: ColorToken, use: string) => `--${k}  ${light[k]} / ${dark[k]}  ${use}`;
-  const font = (k: "display" | "body" | "mono") => { const f = s.fonts[k]; return f ? `--font-${k}  ${f.family}${f.google || f.files?.length ? "" : " (not available as a web font here; the fallback shows)"}` : ""; };
+  const font = (k: "display" | "body" | "mono") => { const f = s.fonts[k]; return f ? `--font-${k}  ${f.family}${f.google || f.files?.length ? "" : " (not a font this server can load, so a plain fallback shows: look at the picture and set the closest Google font with changes, or ask for the font files)"}` : ""; };
   return [
     `# ${b.name}`,
     "This brand is linked into the page for you, and it updates everywhere when the owner changes it. Don't copy its values: use the tokens. Don't define :root colours of your own and don't load other fonts.",
-    "", "Colours (light / dark, switched automatically):",
+    "", `Colours (light / dark${s.theme === "auto" ? ", switched automatically" : `; pages open in ${s.theme}, like their site, and a reader can switch`}):`,
     row("bg", "page background"), row("surface", "cards, panels, inputs"), row("ink", "text"), row("muted", "secondary text"), row("line", "borders and rules"),
     row("accent", "the one action or emphasis colour"), row("on-accent", "text on accent"), row("accent-ink", "the accent when it is text or a thin line"), row("accent-2", "a second voice, sparingly"), row("good", "status only"), row("warn", "status only"), row("bad", "status only"),
     `--c1 to --c8  data series, in this order: ${SERIES.map((k) => light[k]).join(" ")}`,
@@ -167,7 +189,7 @@ export function contract(b: Brand): string {
     "", "Type:", font("display"), font("body"), font("mono"),
     `Display weight var(--display-weight) (${s.shape.weight}), tracking var(--display-tracking)${s.shape.caps ? ", set in capitals" : ""}.`,
     `Corners: var(--radius) (${s.shape.radius}px); buttons var(--radius-button) (${s.shape.button >= 100 ? "fully round" : `${s.shape.button}px`}). Borders: ${s.shape.border}.`,
-    "", "Ready-made: .af-btn (add data-quiet for the secondary), .af-card, .af-field, .af-tag" + (s.logo ? ', and .af-logo, which shows the logo in the right version for the theme (give it aria-label and role="img").' : "."),
+    "", "Ready-made: .af-btn (add data-quiet for the secondary), .af-card, .af-field, .af-tag" + (s.logo ? ', and .af-logo, which shows the logo in the right version for the theme (give it aria-label and role="img"; set height to size it, 36px unless you say).' : "."),
     ...(s.voice ? ["", `Voice: ${s.voice}`] : []),
     ...(s.rules.length ? ["", "Always:", ...s.rules.map((r) => `- ${r}`)] : []),
     ...(s.avoid.length ? ["", "Never:", ...s.avoid.map((r) => `- ${r}`)] : []),
@@ -231,10 +253,13 @@ const hslish = (v: string) => (/^[\d.]+(deg)?\s+[\d.]+%\s+[\d.]+%$/.test(v.trim(
 export function readTokens(text: string): BrandSpec {
   const light: [string, string, string?][] = [], dark: [string, string][] = [];
   const fonts: Record<string, string> = {};
-  let radius: number | undefined;
+  let radius: number | undefined, button: number | undefined, weight: number | undefined, tracking: number | undefined;
   const take = (name: string, value: string, theme: "light" | "dark", usage?: string) => {
     const n = slug(name), v = hslish(String(value).trim());
     if (/font|typeface|family/.test(n) && /[a-z]/i.test(v) && !/\d(px|rem|em)|^\d/.test(v)) { fonts[/mono|code/.test(n) ? "mono" : /display|head|title|serif/.test(n) ? "display" : "body"] ??= v.split(",")[0].replace(/["']/g, "").trim(); return; }
+    if (/(display|heading|title)-weight$/.test(n)) { const w = Number(v); if (w >= 100 && w <= 1000) weight ??= w; return; }
+    if (/(display|heading|title)-(tracking|letter-spacing)$/.test(n)) { const m = v.match(/^(-?[\d.]+)em$/); if (m) tracking ??= Number(m[1]); return; }
+    if (/^(radius-(button|btn|control)|(button|btn)-radius)$/.test(n)) { const m = v.match(/^([\d.]+)(px|rem)?$/); if (m) button ??= Math.min(999, Number(m[1]) * (m[2] === "rem" ? 16 : 1)); return; }
     if (/^(radius|border-radius|rounded)(-?(md|default|base|m|lg|card))?$/.test(n)) { const m = v.match(/^([\d.]+)(px|rem)?$/); if (m) radius ??= Number(m[1]) * (m[2] === "rem" ? 16 : 1); return; }
     if (parseColor(v)) (theme === "dark" ? dark : light).push([n, toHex(parseColor(v)!), usage]);
   };
@@ -266,7 +291,10 @@ export function readTokens(text: string): BrandSpec {
       });
     }
   } else {
-    const css = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    let css = text.replace(/\/\*[\s\S]*?\*\//g, "");
+    // In a whole stylesheet, only what's set for the page as a whole is a token; the rest are a part's own workings.
+    const root = /(^|[\s,}(])(:root|html|@theme|:host)[^{}]*\{[^{}]*--[\w-]+\s*:/;
+    if (root.test(css)) css = css.replace(/([^{}]*)\{([^{}]*)\}/g, (all, sel: string) => (/(:root|html|body|@theme|:host|\.dark|\.light|\[data-(theme|mode))/.test(sel) || !/--[\w-]+\s*:/.test(all) ? all : ""));
     const darkParts: string[] = [];
     const rest = css.replace(/@media[^{]*prefers-color-scheme:\s*dark[^{]*\{([\s\S]*?\})\s*\}/g, (_, b) => (darkParts.push(b), "")).replace(/[^{}]*(\.dark|\[data-theme=["']?dark["']?\])[^{}]*\{([^}]*)\}/g, (_, _s, b) => (darkParts.push(b), ""));
     const vars = (src: string) => [...src.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()] as const);
@@ -291,14 +319,15 @@ export function readTokens(text: string): BrandSpec {
   const seen = new Set<string>();
   const named = light.filter(([n]) => !used.has(n) && !seen.has(n) && seen.add(n)).slice(0, 80).map(([name, value, usage]) => ({ name, value, ...(usage ? { usage: usage.slice(0, 200) } : {}) }));
   const face = (k: string) => (fonts[k] && !/^(system-ui|ui-|sans-serif|serif|monospace|inherit|-apple)/.test(fonts[k]) && /^[\w \-.&']+$/.test(fonts[k]) ? { family: fonts[k] } : undefined);
-  return BrandSpec.parse({ light: l, dark: d, named, fonts: { display: face("display"), body: face("body"), mono: face("mono") }, ...(radius !== undefined ? { shape: { radius: Math.min(40, radius), button: Math.min(40, radius) } } : {}) });
+  return BrandSpec.parse({ light: l, dark: d, named, fonts: { display: face("display"), body: face("body"), mono: face("mono") }, ...(radius !== undefined || button !== undefined || weight || tracking !== undefined ? { shape: { ...(radius !== undefined ? { radius: Math.min(40, radius), button: Math.min(40, radius) } : {}), ...(button !== undefined ? { button } : {}), ...(weight ? { weight } : {}), ...(tracking !== undefined ? { tracking: Math.max(-0.1, Math.min(0.3, tracking)) } : {}) } } : {}) });
 }
 const spread = (c: Rgb) => Math.max(...c) - Math.min(...c);
 
 // ---- Reading a website ----------------------------------------------------------------------------
 
-/** Opens the site in a real browser and reads what it actually looks like. */
-export async function readSite(address: string): Promise<{ name: string; spec: BrandSpec }> {
+export interface Site { name: string; words: string; spec: BrandSpec; look?: Buffer; logo?: { png: Buffer; ratio: number; lost: ("light" | "dark")[] } }
+/** Opens the site in a real browser and reads what it actually looks like: colours, type, shape, its logo, and a picture. */
+export async function readSite(address: string): Promise<Site> {
   let url: URL;
   try { url = new URL(/^https?:\/\//.test(address) ? address : `https://${address}`); } catch { throw new Oops(400, "bad_url", "That isn't a web address."); }
   if (!(await platform().publicHost(url.hostname))) throw new Oops(403, "private_host", "That address isn't on the public internet.");
@@ -313,6 +342,8 @@ export async function readSite(address: string): Promise<{ name: string; spec: B
     await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
     const read = async () => (await page.evaluate(`${probe};__af.brand()`)) as any;
     const a = await read();
+    const words = (await page.evaluate(`(() => { const out = [], had = new Set(); for (const e of document.querySelectorAll("h1,h2,h3,p,li,blockquote")) { const r = e.getBoundingClientRect(), t = (e.innerText || "").trim().replace(/\\s+/g, " "); if (!r.width || !r.height || t.length < (/^H/.test(e.tagName) ? 3 : 40) || had.has(t) || e.closest("nav,footer,[aria-hidden=true],[class*=cookie i]")) continue; had.add(t); out.push((/^H/.test(e.tagName) ? "## " : "") + t.slice(0, 280)); if (out.length >= 26 || out.join("").length > 2600) break; } return out.join("\\n"); })()`).catch(() => "")) as string;
+    const look = await page.screenshot({ type: "jpeg", quality: 72, animations: "disabled", timeout: 8000 }).catch(() => undefined);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForTimeout(400);
     const b = await read();
@@ -320,15 +351,47 @@ export async function readSite(address: string): Promise<{ name: string; spec: B
     const pick = (r: any): Partial<Palette> => JSON.parse(J({ bg: r.bg, ink: r.ink, accent: r.accent, "on-accent": r.onAccent, "accent-2": r.accent2, muted: r.muted, line: r.line }));
     const startsDark = contrast(parseColor(a.bg) ?? [1, 1, 1], [1, 1, 1]) > 7;
     const font = (f: string | null) => (f && /^[\w \-.&']+$/.test(f) ? { family: f } : undefined);
+    // Last, because it hides everything else: the logo alone, on nothing, three times its size.
+    await page.emulateMedia({ colorScheme: startsDark ? "dark" : "light" });
+    const logo = a.logo ? await cutOut(page) : undefined;
+    const named = [...(a.band ? [{ name: "band", value: a.band, usage: "the big colour of the site's header, hero or footer: use it for one full-width band or a full-bleed opening" }, { name: "on-band", value: a.onBand, usage: "text on --band" }] : []), ...a.vars.filter(([n]: string[]) => /^[\w-]{1,60}$/.test(n) && ![...COLOR_TOKENS, ...SERIES, "band", "on-band", "radius", "logo"].includes(n as any)).map(([name, value]: string[]) => ({ name, value, usage: "the site's own name for it" }))];
     const spec = BrandSpec.parse({
-      light: startsDark ? {} : pick(a), dark: startsDark ? pick(a) : dark ? pick(dark) : {},
+      light: startsDark ? {} : pick(a), dark: startsDark ? pick(a) : dark ? pick(dark) : {}, named,
       fonts: { display: font(a.display), body: font(a.body), mono: font(a.mono) },
       shape: { radius: Math.min(40, a.radius), button: Math.min(999, a.button), border: a.border, weight: a.weight, tracking: Math.max(-0.1, Math.min(0.3, a.tracking)), caps: a.caps },
-      source: url.origin,
+      source: url.origin + (url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : ""),
+      ...(logo ? { logoRatio: Math.round(logo.ratio * 1000) / 1000 } : {}),
+      // A white logo cut from a dark header would vanish on a light page.
+      ...(logo ? { logoPlate: a.logo.on, logoLost: logo.lost } : {}),
+      theme: dark ? "auto" : startsDark ? "dark" : "light",
     });
-    return { name: String(a.name || url.hostname.replace(/^www\./, "")).slice(0, 80), spec };
+    return { name: String(a.name || url.hostname.replace(/^www\./, "")).slice(0, 80), words, spec, look, logo };
   } finally {
     await ctx.close().catch(() => {});
     await br.done();
   }
 }
+async function cutOut(page: any): Promise<Site["logo"]> {
+  try {
+    const size = await page.evaluate(`(() => { const e = document.querySelector("[data-af-logo]"); if (!e) return null; const r = e.getBoundingClientRect(), k = Math.min(4, 480 / r.width, 240 / r.height), st = document.createElement("style"); st.textContent = "html,body{background:transparent!important}*,*::before,*::after{visibility:hidden!important;transition:none!important;animation:none!important}[data-af-logo],[data-af-logo] *{visibility:visible!important}[data-af-logo]{zoom:" + k + "}"; document.head.append(st); scrollTo(0, 0); return { w: r.width, h: r.height }; })()`) as { w: number; h: number } | null;
+    if (!size) return;
+    const png = await page.locator("[data-af-logo]").first().screenshot({ omitBackground: true, type: "png", timeout: 5000 });
+    if (png.length < 200 || png.length > 900_000) return;
+    // How much of it is nearly white, and how much nearly black: that much would vanish on such a page.
+    const [pale, deep] = (await page.evaluate(`(async () => { const s = atob(${J(png.toString("base64"))}), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); const m = await createImageBitmap(new Blob([b])), k = Math.min(1, 240 / m.width), c = new OffscreenCanvas(Math.ceil(m.width * k), Math.ceil(m.height * k)), g = c.getContext("2d"); g.drawImage(m, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, p = 0, q = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; n++; const l = (0.2126 * (d[i] / 255) ** 2.2 + 0.7152 * (d[i + 1] / 255) ** 2.2 + 0.0722 * (d[i + 2] / 255) ** 2.2); if (l > 0.55) p++; if (l < 0.06) q++; } return n ? [p / n, q / n] : [0, 0]; })()`)) as [number, number];
+    return { png, ratio: size.w / size.h, lost: [...(pale > 0.12 ? ["light" as const] : []), ...(deep > 0.12 ? ["dark" as const] : [])] };
+  } catch { return; }
+}
+/** Reads a site and keeps the result, with its logo and picture. What the owner wrote or chose by hand stays. */
+export async function brandFromSite(u: User, address: string, o: { id?: string; name?: string; isDefault?: boolean } = {}): Promise<{ brand: Brand; look?: Buffer; words: string }> {
+  const s = await readSite(address), had = o.id ? await getBrand(u, o.id) : null;
+  const keep = had ? { voice: had.spec.voice, rules: had.spec.rules, avoid: had.spec.avoid, ...(had.spec.logo && !had.spec.look ? { logo: had.spec.logo, logoDark: had.spec.logoDark } : {}) } : {};
+  let b = await saveBrand(u, { id: had?.id, name: o.name ?? (had ? undefined : s.name), spec: { ...s.spec, ...keep }, ...(had ? {} : { isDefault: o.isDefault }) });
+  const add = async (bytes: Buffer | undefined, name: string, type: string) => { if (!bytes) return; const { hash, size } = await putBlob(bytes), id = newId(16); await hold(`brand:${b.id}`, [hash]); await q("insert into uploads (id, page_id, brand_id, hash, type, name, size, author_id, made) values (?,?,?,?,?,?,?,?,?)", [id, null, b.id, hash, type, name, size, u.id, Date.now()]); return id; };
+  const [logo, look] = [await add(s.logo?.png, "logo.png", "image/png"), await add(s.look, "site.jpg", "image/jpeg")];
+  const more = { ...(logo && !b.spec.logo ? { logo } : {}), ...(look ? { look } : {}) };
+  if (Object.keys(more).length) b = await saveBrand(u, { id: b.id, spec: { ...b.spec, ...more } });
+  return { brand: b, look: s.look, words: s.words };
+}
+/** The picture kept from the brand's website. */
+export async function lookOf(b: Brand): Promise<Buffer | null> { const r = b.spec.look ? await one<{ hash: string }>("select hash from uploads where id = ?", [b.spec.look]) : null; return r ? getBlob(r.hash) : null; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-export interface Me { id: string; email: string | null; name: string; guest: boolean; admin: boolean; hasKey: boolean; color: string }
+export interface Me { id: string; email: string | null; name: string; guest: boolean; admin: boolean; color: string }
 export interface Person { id: string; name: string; guest: boolean; color: string }
 export interface Can { write: boolean; edit: boolean; comment: boolean; own: boolean }
 export interface PageInfo { id: string; title: string; kind: string; about: string; slug: string | null; live: number; pinned: number | null; visibility: "private" | "link" | "public"; link_role: string; locked: boolean; share_ends: number | null; brand_id: string | null; folder: string | null; listed: boolean; starred: boolean; thumb: string | null; views?: number; made: number; changed: number; ends: number | null; deleted: number | null; url: string; owner?: string; mine?: boolean; comments?: number }
@@ -10,7 +10,7 @@ export interface Tweak { var?: string; attr?: string; type: "color" | "range" | 
 export interface Opened { page: PageInfo; role: string; can: Can; me: Person & { role: string; can: Can }; owner: Person; version: { n: number; note: string; made: number; via: string; proof: Proof | null; tweaks: Tweak[]; theme: string; db: boolean; ai: boolean; files: number }; url: string; mode: string; brand: { id: string; name: string; rev: number } | null; audience: string | null }
 export interface Brand { id: string; name: string; rev: number; spec: any; is_default: boolean; changed: number; palettes: { light: Record<string, string>; dark: Record<string, string> }; notes: string[]; css: string }
 export interface Thread { id: string; n: number; version: number; anchor: any; resolved: number | null; made: number; author: Person; comments: { id: string; body: string; via: string | null; made: number; author: Person }[] }
-export interface Config { product: string; url: string; content: string; signups: string; anonymous: boolean; model: boolean; maxFile: number; source: string }
+export interface Config { product: string; url: string; content: string; signups: string; anonymous: boolean; maxFile: number; source: string }
 
 export class Problem extends Error { constructor(public status: number, public code: string, message: string, public data: any) { super(message); } }
 export async function api<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
@@ -20,15 +20,6 @@ export async function api<T = any>(path: string, body?: unknown, method?: string
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Problem(r.status, j.error?.code ?? "error", j.error?.message ?? "Something went wrong.", j.error ?? {});
   return j;
-}
-/** Reads answers that arrive line by line. */
-export async function lines(path: string, body: unknown, each: (m: any) => void, signal?: AbortSignal) {
-  const r = await fetch(`/api${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!r.ok || !r.body) { const j = await r.json().catch(() => ({})); throw new Problem(r.status, j.error?.code ?? "error", j.error?.message ?? "Something went wrong.", j.error ?? {}); }
-  const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = "";
-  for (;;) { const { done, value } = await rd.read(); if (done) break; buf += value; const parts = buf.split("\n"); buf = parts.pop()!; for (const p of parts) if (p) each(JSON.parse(p)); }
-  if (buf.trim()) each(JSON.parse(buf));
 }
 export function useLoad<T>(path: string | null, deps: unknown[] = []) {
   const [data, set] = useState<T | null>(null), [error, fail] = useState<Problem | null>(null);

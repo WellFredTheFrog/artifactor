@@ -53,15 +53,3 @@ Sign-in codes and invitations. Without mail, a code is shown on screen only to s
 | `MAX_FILE_MB`, `MAX_PUBLISH_MB` | `32`, `64` | The largest file, and the largest page with all its files. 24 and 24 on Cloudflare, where a Worker has 128 MB of memory. |
 | `MAX_DATA_MB` | `100` | What one page can store as records. |
 | `GUEST_PAGES` | `25` | Pages someone can keep before adding an email. |
-
-## The model
-
-Used for making pages inside the app, and by pages that ask a model. Connected agents don't need it. Without a key here, each person can add their own in Settings.
-
-| Name | Default | What it does |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | | You pay for everyone who hasn't added their own. |
-| `ANTHROPIC_BASE_URL` | | A gateway that speaks the Messages API. |
-| `STUDIO_MODEL`, `STUDIO_EFFORT` | `claude-opus-5-6`, `high` | For making pages in the app. |
-| `PAGE_AI_MODEL` | `claude-opus-5-6` | For pages that call `artifactor.ai`. |
-| `AI_CALLS_PER_VIEWER_HOUR` | `40` | A cap for each viewer of a page. |

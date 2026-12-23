@@ -4,7 +4,7 @@ import { AppContext, Avatar, Button, Dialog, Link, Mark, Menu, theme } from "./u
 import { Admin, Claim, Connect, Docs, Explore, Settings, SignIn } from "./Account.tsx";
 import { BrandEditor, Brands } from "./Brands.tsx";
 import { Landing } from "./Landing.tsx";
-import { Library, Maker } from "./Library.tsx";
+import { Library } from "./Library.tsx";
 import { Viewer } from "./Viewer.tsx";
 
 type Note = { id: number; text: string; bad?: boolean; undo?: () => void };
@@ -21,7 +21,6 @@ export function App() {
   const answer = (v: boolean) => { q?.done(v); setQ(null); };
   let page;
   if ((part[0] === "a" || part[0] === "embed") && part[1]) page = <Viewer key={part[1]} id={part[1]} embed={part[0] === "embed"} />;
-  else if (part[0] === "new") page = <Maker />;
   else if (part[0] === "claim" && part[1]) page = <Claim token={part.slice(1).join("/")} />;
   else if (part[0] === "signin") page = <SignIn next={url.searchParams.get("next") ?? "/"} />;
   else if (!part[0] && !me) page = <Landing />;

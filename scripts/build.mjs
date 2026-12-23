@@ -9,7 +9,7 @@ const pub = "dist/public";
 export const kits = async () => (await readdir("kit")).filter((f) => /^[a-z]+\.ts$/.test(f) && !f.startsWith("_")).map((f) => f.slice(0, -3));
 export async function pageScripts(watch = false) {
   const base = { bundle: true, format: "iife", target: "es2022", minify: !watch, legalComments: "none", logLevel: "warning", loader: { ".css": "text" } };
-  const jobs = [{ ...base, entryPoints: { rt: "runtime/runtime.ts", audit: "runtime/audit.ts" }, outdir: `${pub}/assets` }, { ...base, entryPoints: Object.fromEntries((await kits()).map((k) => [`kit-${k}`, `kit/${k}.ts`])), outdir: `${pub}/assets` }];
+  const jobs = [{ ...base, entryPoints: { rt: "runtime/runtime.ts", audit: "runtime/audit.ts", paper: "runtime/paper.ts" }, outdir: `${pub}/assets` }, { ...base, entryPoints: Object.fromEntries((await kits()).map((k) => [`kit-${k}`, `kit/${k}.ts`])), outdir: `${pub}/assets` }];
   for (const j of jobs) { if (!Object.keys(j.entryPoints).length) continue; if (watch) await (await context(j)).watch(); else await build(j); }
 }
 export async function guides() {

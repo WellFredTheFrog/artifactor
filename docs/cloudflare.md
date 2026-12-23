@@ -63,8 +63,6 @@ Browser time runs out first. A proof takes a few seconds, so 10 hours is several
 
 People on a page cost next to nothing while nothing happens: their connections stay open while the Durable Object sleeps.
 
-The model is billed separately, by Anthropic, and only if you add a key: `ANTHROPIC_API_KEY=… npm run deploy:cloudflare -- --secret ANTHROPIC_API_KEY`. Agents that connect use their own.
-
 ## Backups
 
 D1 keeps 30 days of history you can go back to (`npx wrangler d1 time-travel`). `npx wrangler d1 export artifactor --remote --output backup.sql` makes a copy. Files are in the `artifactor-files` bucket. What a page stores lives in its Durable Object; to copy it, export the page as JSON.

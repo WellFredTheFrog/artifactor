@@ -12,7 +12,24 @@ export type Files = Record<string, FileEntry>;
 export interface Version { page_id: string; n: number; author_id: string | null; via: string; note: string; files: Files; manifest: Manifest; proof: any; made: number }
 
 export const pageUrl = (p: { id: string; slug?: string | null }) => `${APP_URL}/a/${p.slug ?? p.id}`;
-export const KINDS = ["page", "dashboard", "deck", "doc", "sheet", "board", "app", "game", "explainer", "poster", "site"] as const;
+export const KINDS = ["page", "dashboard", "deck", "doc", "sheet", "board", "design", "app", "game", "explainer", "poster", "site"] as const;
+/** What people and agents call these kinds. Asking for "slides" should just work. */
+const ALSO: Record<string, (typeof KINDS)[number]> = {
+  slides: "deck", slide: "deck", slideshow: "deck", presentation: "deck", pitch: "deck", "pitch-deck": "deck", keynote: "deck",
+  document: "doc", report: "doc", memo: "doc", proposal: "doc", article: "doc", essay: "doc", letter: "doc", spec: "doc", brief: "doc", postmortem: "doc", notes: "doc", guide: "doc", policy: "doc",
+  spreadsheet: "sheet", table: "sheet", budget: "sheet", whiteboard: "board", diagram: "board", flowchart: "board", retro: "board", mindmap: "board",
+  canvas: "design", mockup: "design", mockups: "design", wireframe: "design", wireframes: "design", prototype: "design", screens: "design", ui: "design", storyboard: "design", compare: "design",
+  tool: "app", application: "app", form: "app", calculator: "app", poll: "app", tracker: "app", quiz: "app", survey: "app", rsvp: "app",
+  report_dashboard: "dashboard", metrics: "dashboard", analytics: "dashboard", website: "site", homepage: "site", landing: "page", "landing-page": "page", webpage: "page", invitation: "page", invite: "page", menu: "page",
+  chart: "page", graph: "page", plan: "page", roadmap: "page", timeline: "page", schedule: "page", notice: "page", summary: "page", programme: "page", infographic: "page", flyer: "poster", card: "poster", cover: "poster", banner: "poster", tutorial: "explainer", lesson: "explainer", interactive: "explainer", simulation: "explainer", visualization: "explainer", visualisation: "explainer", arcade: "game", puzzle: "game",
+};
+export const asKind = (s: unknown): (typeof KINDS)[number] | undefined => {
+  const k = String(s ?? "").trim().toLowerCase().replace(/\s+/g, "-"), one = (w: string) => ((KINDS as readonly string[]).includes(w) ? (w as (typeof KINDS)[number]) : Object.hasOwn(ALSO, w) ? ALSO[w] : undefined);
+  if (one(k)) return one(k);
+  // "One-page report", "support dashboard", "launch page": the last word that means something says what it is.
+  if (/^(one|single|1)-?page/.test(k)) return "page";
+  return k.split(/[^a-z]+/).reverse().map(one).find(Boolean);
+};
 
 const parsed = (v: any): Version => ({ ...v, files: JSON.parse(v.files), manifest: JSON.parse(v.manifest), proof: v.proof ? JSON.parse(v.proof) : null });
 export async function getVersion(id: string, n: number): Promise<Version> {
@@ -47,7 +64,7 @@ export interface PublishInput {
   note?: string; brand?: string | null; direction?: string; via: string;
   /** Lasts until then unless someone claims it. */
 }
-export interface PublishResult { page: Page; version: Version; created: boolean; merged?: string; unchanged?: boolean }
+export interface PublishResult { page: Page; version: Version; created: boolean; merged?: string; unchanged?: boolean; /** Its brand changed. */ redressed?: boolean }
 
 export async function publish(user: User, input: PublishInput): Promise<PublishResult> {
   if (input.id) {
@@ -69,7 +86,7 @@ export async function publish(user: User, input: PublishInput): Promise<PublishR
   const title = (input.title?.trim() || info.title || "Untitled").slice(0, 200);
   const brand = input.brand === null ? null : await resolveBrand(user, input.brand);
   await batch([
-    [`insert into pages (id, owner_id, title, kind, about, brand_id, direction, folder, made, changed, ends) values (?,?,?,?,?,?,?,?,?,?,${ENDS})`, [id, user.id, title, kindOf(input.kind, info.kits), (input.about ?? info.description ?? "").slice(0, 600), brand, input.direction ?? null, input.folder?.slice(0, 60) ?? null, now, now, user.id]],
+    [`insert into pages (id, owner_id, title, kind, about, brand_id, direction, folder, made, changed, ends) values (?,?,?,?,?,?,?,?,?,?,${ENDS})`, [id, user.id, title, kindOf(input.kind, info.kits), (input.about ?? info.description ?? "").slice(0, 600), brand, input.direction ?? info.look ?? null, input.folder?.slice(0, 60) ?? null, now, now, user.id]],
     ["insert into versions (page_id, n, author_id, via, note, files, manifest, made) values (?,1,?,?,?,?,?,?)", [id, user.id, input.via, (input.note ?? "First version").slice(0, 300), J(files), J(info.manifest), now]],
   ]);
   if (info.manifest.db) await hub(id).configure(info.manifest.db);
@@ -121,7 +138,7 @@ async function republish(user: User, id: string, input: PublishInput): Promise<P
   if (same) {
     await batch([update]);
     if (brand !== p.brand_id || title !== p.title) await tell(id, "version", { live: p.live, pinned: p.pinned });
-    return { page: await fresh(id), version: live, created: false, unchanged: true };
+    return { page: await fresh(id), version: live, created: false, unchanged: brand === p.brand_id, redressed: brand !== p.brand_id };
   }
   const n = await nextVersion(id);
   await hold(id, Object.values(files).map((f) => f.hash));
@@ -132,7 +149,7 @@ async function republish(user: User, id: string, input: PublishInput): Promise<P
   ]);
   const page = await fresh(id);
   await goLive(page, { by: user.id, note: input.note ?? "" });
-  return { page, version: await getVersion(id, n), created: false, merged };
+  return { page, version: await getVersion(id, n), created: false, merged, redressed: brand !== p.brand_id };
 }
 const nextVersion = async (id: string) => ((await one<{ n: number }>("select max(n) n from versions where page_id = ?", [id]))!.n ?? 0) + 1;
 
@@ -193,7 +210,7 @@ async function inspect(files: Files) {
 const titleOf = async (v: Version) => readPage(await readText(v.files, "index.html")).title;
 const sorted = (f: Files) => Object.entries(f).map(([k, v]) => [k, v.hash]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 const kindOf = (kind: string | undefined, kits: string[]) =>
-  kind && (KINDS as readonly string[]).includes(kind) ? kind : (["deck", "board", "sheet", "doc"].find((k) => kits.includes(k)) ?? "page");
+  asKind(kind) ?? (["deck", "board", "sheet", "doc"].find((k) => kits.includes(k)) ?? (kits.includes("canvas") ? "design" : "page"));
 
 async function resolveBrand(user: User, ref: string | undefined): Promise<string | null> {
   if (ref === undefined) return (await one<{ id: string }>("select id from brands where owner_id = ? and is_default = 1", [user.id]))?.id ?? null;

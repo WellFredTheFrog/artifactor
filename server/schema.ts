@@ -1,9 +1,9 @@
 import type { Db } from "./platform.ts";
 
-/** Times are milliseconds since 1970. JSON is text. Never edit a step that has shipped: add another. */
+/** Times are milliseconds since 1970. JSON is text. Once a server has real data on it, don't edit a step: add another. */
 const STEPS: string[][] = [
   [
-    `create table users (id text primary key, email text unique, name text not null, guest integer not null default 1, admin integer not null default 0, ai_key text, made integer not null)`,
+    `create table users (id text primary key, email text unique, name text not null, guest integer not null default 1, admin integer not null default 0, made integer not null)`,
     `create table sessions (hash text primary key, user_id text not null, ends integer not null)`,
     `create table login_codes (email text primary key, hash text not null, tries integer not null default 0, ends integer not null)`,
     `create table tokens (id text primary key, hash text unique not null, user_id text not null, name text not null, kind text not null, scope text not null, client_id text, resource text, made integer not null, used integer, ends integer)`,
@@ -36,7 +36,6 @@ const STEPS: string[][] = [
     `create index uploads_page on uploads (page_id)`,
     `create table refs (hash text not null, owner text not null, primary key (hash, owner))`,
     `create index refs_owner on refs (owner)`,
-    `create table chats (page_id text primary key, history text not null, log text not null default '[]', changed integer not null)`,
     `create table reports (id text primary key, page_id text not null, reason text not null, by_user text, made integer not null, closed integer)`,
   ],
 ];

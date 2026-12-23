@@ -1,14 +1,14 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
-import { stream } from "hono/streaming";
 import { setCookie } from "hono/cookie";
 import { atLeast, findPage, need, tell, versionFor, type Page, type Role } from "./access.ts";
 import { absorb, createGuest, createToken, endSession, ip, sendCode, sessionUser, startSession, userFromBearer, verifyCode, visitor, type User } from "./auth.ts";
 import { z } from "zod";
-import { BrandSpec, brandNotes, compile, contract, deleteBrand, getBrand, googleFont, listBrands, palettes, readSite, readTokens, saveBrand } from "./brands.ts";
+import { BrandSpec, brandNotes, compile, contract, deleteBrand, getBrand, googleFont, listBrands, palettes, brandFromSite, readTokens, saveBrand } from "./brands.ts";
 import { getBlob, hold, putBlob, release } from "./blobs.ts";
 import { listThreads, removeThread, reply, resolve, startThread } from "./comments.ts";
-import { ANTHROPIC_API_KEY, ANONYMOUS, APP_ORIGIN, APP_URL, CONTENT_HOST, CONTENT_SCHEME, LIMITS, PRODUCT, SIGNUPS, SOURCE_URL } from "./config.ts";
+import { ANONYMOUS, APP_ORIGIN, APP_URL, CONTENT_HOST, CONTENT_SCHEME, LIMITS, PRODUCT, SIGNUPS, SOURCE_URL } from "./config.ts";
+import { lookCss } from "./craft.ts";
 import { exportPage, FORMATS, type Format } from "./exports.ts";
 import { unwrap } from "./hub.ts";
 import { cookieIn, unlockName } from "./live.ts";
@@ -19,9 +19,8 @@ import { readPage } from "./page.ts";
 import { fork, getVersion, pageUrl, publish, readText, restore } from "./pages.ts";
 import { batch, defer, hub, J, one, platform, q } from "./platform.ts";
 import { describe, proof } from "./proof.ts";
-import { contentUrl, serveContent } from "./serve.ts";
+import { contentUrl, ranged, serveContent } from "./serve.ts";
 import { audience, grantsOf, share } from "./share.ts";
-import { studio } from "./studio.ts";
 import { exportsOn, TOOLS } from "./tools.ts";
 import { encrypt, escapeHtml, limit, newId, notFound, Oops, seal, sign, typeOf, unsign } from "./util.ts";
 
@@ -40,7 +39,7 @@ app.use(async (c, next) => {
   const h = c.res.headers;
   if (h.get("content-type")?.startsWith("text/html")) {
     const embed = c.req.path.startsWith("/embed/");
-    h.set("content-security-policy", `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${FRAMES}; font-src 'self'; connect-src 'self' ${APP_ORIGIN.replace(/^http/, "ws")}; frame-src 'self' ${FRAMES}; manifest-src 'self'; base-uri 'none';${c.req.path === "/authorize" ? "" : " form-action 'self';"} frame-ancestors ${embed ? "*" : "'none'"}`);
+    h.set("content-security-policy", `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${FRAMES}; media-src 'self'; font-src 'self'; connect-src 'self' ${APP_ORIGIN.replace(/^http/, "ws")}; frame-src 'self' ${FRAMES}; manifest-src 'self'; base-uri 'none';${c.req.path === "/authorize" ? "" : " form-action 'self';"} frame-ancestors ${embed ? "*" : "'none'"}`);
     if (!embed) h.set("x-frame-options", "DENY");
   }
   h.set("x-content-type-options", "nosniff");
@@ -74,18 +73,14 @@ const someone = async (c: Context) => (c.req.header("authorization") ? must(c) :
 const unlock = (c: Context) => (id: string) => cookieIn(c.req.header("cookie"), unlockName(id));
 const at = async (c: Context, level: Role, user?: User | null) => need(c.req.param("id")!, user === undefined ? await maybe(c) : user, level, unlock(c)(c.req.param("id")!));
 const body = async <T = any>(c: Context): Promise<T> => { try { return (await c.req.json()) as T; } catch { throw new Oops(400, "bad_json", "Send JSON."); } };
-const accountOut = (u: User) => ({ id: u.id, email: u.email, name: u.name, guest: !!u.guest, admin: !!u.admin, hasKey: !!u.ai_key, color: person(u).color });
+const accountOut = (u: User) => ({ id: u.id, email: u.email, name: u.name, guest: !!u.guest, admin: !!u.admin, color: person(u).color });
 const pageOut = (p: Page) => ({ id: p.id, title: p.title, kind: p.kind, about: p.about, slug: p.slug, live: p.live, pinned: p.pinned, visibility: p.visibility, link_role: p.link_role, locked: !!p.password, share_ends: p.share_ends, brand_id: p.brand_id, folder: p.folder, listed: !!p.listed, starred: !!p.starred, thumb: p.thumb, views: p.views, made: p.made, changed: p.changed, ends: p.ends, deleted: p.deleted, forked_from: p.forked_from, url: pageUrl(p) });
 
-app.get("/api/config", (c) => c.json({ product: PRODUCT, url: APP_URL, content: FRAMES, signups: SIGNUPS, anonymous: ANONYMOUS, model: !!ANTHROPIC_API_KEY, maxFile: LIMITS.fileBytes, source: SOURCE_URL }));
+app.get("/api/config", (c) => c.json({ product: PRODUCT, url: APP_URL, content: FRAMES, signups: SIGNUPS, anonymous: ANONYMOUS, maxFile: LIMITS.fileBytes, source: SOURCE_URL }));
 app.get("/api/me", async (c) => { const u = await maybe(c); return c.json({ user: u && accountOut(u) }); });
 app.patch("/api/me", async (c) => {
   const u = await must(c), b = await body(c);
   if (typeof b.name === "string" && b.name.trim()) await q("update users set name = ? where id = ?", [b.name.trim().slice(0, 60), u.id]);
-  if (b.key !== undefined) {
-    if (b.key && !/^sk-ant-[\w-]{20,}$/.test(b.key.trim())) throw new Oops(400, "bad_key", "An Anthropic API key starts with sk-ant-.");
-    await q("update users set ai_key = ? where id = ?", [b.key ? encrypt(b.key.trim()) : null, u.id]);
-  }
   return c.json({ user: accountOut((await one<User>("select * from users where id = ?", [u.id]))!) });
 });
 app.post("/api/me/delete", async (c) => {
@@ -216,7 +211,7 @@ app.delete("/api/pages/:id", async (c) => {
 app.post("/api/pages/:id/undelete", async (c) => { const { page } = await at(c, "owner", await must(c)); await q("update pages set deleted = null where id = ?", [page.id]); return c.json({ ok: true }); });
 export async function erase(id: string) {
   await hub(id).wipe();
-  await batch([["delete from comments where thread_id in (select id from threads where page_id = ?)", [id]], ...["threads", "versions", "grants", "visits", "uploads", "chats", "reports"].map((t): [string, unknown[]] => [`delete from ${t} where page_id = ?`, [id]]), ["delete from pages where id = ?", [id]]]);
+  await batch([["delete from comments where thread_id in (select id from threads where page_id = ?)", [id]], ...["threads", "versions", "grants", "visits", "uploads", "reports"].map((t): [string, unknown[]] => [`delete from ${t} where page_id = ?`, [id]]), ["delete from pages where id = ?", [id]]]);
   await release(id);
 }
 app.post("/api/pages/:id/unlock", async (c) => {
@@ -276,21 +271,14 @@ app.post("/api/pages/:id/threads", async (c) => { const u = await someone(c); re
 app.post("/api/threads/:id", async (c) => { const u = await must(c), b = await body(c); if (b.body !== undefined) await reply(u, c.req.param("id"), b.body, undefined, unlock(c)); if (b.resolved !== undefined) await resolve(u, c.req.param("id"), !!b.resolved, unlock(c)); return c.json({ ok: true }); });
 app.delete("/api/threads/:id", async (c) => { await removeThread(await must(c), c.req.param("id"), unlock(c)); return c.json({ ok: true }); });
 
-/** What a page's own code asks for. The model's answers stream as lines of JSON. */
+/** What a page's own code asks for. */
 app.post("/api/pages/:id/op", async (c) => {
   const u = await someone(c), { page, role } = await at(c, "viewer", u), { op, x } = await body(c);
   limit(`op:${u.id}`, 240, 480);
   const manifest = (await getVersion(page.id, versionFor(page, role))).manifest;
   const base = { pageId: page.id, userId: u.id, role, manifest };
   if (op === "comments.list") return c.json({ ok: 1, r: await listThreads(page.id) });
-  if (op !== "ai.ask") try { return c.json({ ok: 1, r: (await pageOp(base, op, x ?? {})) ?? null }); } catch (e) { if (e instanceof Oops) return c.json({ ok: 0, code: e.code, message: e.message, extra: e.extra }); throw e; }
-  c.header("content-type", "application/x-ndjson");
-  return stream(c, async (s) => {
-    const stop = new AbortController();
-    s.onAbort(() => stop.abort());
-    try { const r = await pageOp({ ...base, signal: stop.signal, onText: (t) => void s.write(`${J({ text: t })}\n`) }, op, x ?? {}); await s.write(`${J({ ok: 1, r })}\n`); }
-    catch (e) { await s.write(`${J({ ok: 0, code: (e as Oops).code ?? "error", message: e instanceof Oops ? e.message : "Something went wrong." })}\n`); }
-  });
+  try { return c.json({ ok: 1, r: (await pageOp(base, op, x ?? {})) ?? null }); } catch (e) { if (e instanceof Oops) return c.json({ ok: 0, code: e.code, message: e.message, extra: e.extra }); throw e; }
 });
 app.post("/api/pages/:id/uploads", async (c) => {
   const u = await someone(c), { page } = await at(c, "contributor", u);
@@ -358,7 +346,7 @@ app.get("/api/brands", async (c) => { const u = await maybe(c); return c.json({ 
 app.get("/api/brands/:id", async (c) => { const b = await getBrand(await must(c), c.req.param("id")); return c.json({ brand: brandOut(b), contract: contract(b), pages: (await q<Page>("select * from pages where brand_id = ? and deleted is null order by changed desc limit 24", [b.id])).map(pageOut) }); });
 app.post("/api/brands", async (c) => {
   const u = await someone(c), b = await body(c);
-  if (b.url) { limit(`site:${u.id}`, 4, 8); const s = await readSite(b.url); return c.json({ brand: brandOut(await saveBrand(u, { name: b.name ?? s.name, spec: s.spec })) }, 201); }
+  if (b.url) { limit(`site:${u.id}`, 4, 8); return c.json({ brand: brandOut((await brandFromSite(u, b.url, { name: b.name })).brand) }, 201); }
   if (b.tokens) return c.json({ brand: brandOut(await saveBrand(u, { name: b.name, spec: readTokens(b.tokens) })) }, 201);
   return c.json({ brand: brandOut(await saveBrand(u, { name: b.name, spec: b.spec ?? {} })) }, 201);
 });
@@ -367,7 +355,7 @@ app.post("/api/brands/preview", async (c) => { await someone(c); const r = Brand
 app.put("/api/brands/:id", async (c) => {
   const u = await must(c), b = await saveBrand(u, { id: c.req.param("id"), ...(await body(c)) });
   // Every open page in this brand picks the change up at once.
-  defer((async () => { for (const p of await q<Page>("select * from pages where brand_id = ? and deleted is null limit 200", [b.id])) await tell(p.id, "brand", { css: `/_brand/${b.id}.${b.rev}.css` }); })());
+  defer((async () => { for (const p of await q<Page>("select * from pages where brand_id = ? and deleted is null limit 200", [b.id])) await tell(p.id, "brand", { css: `/_brand/${b.id}.${b.rev}.css`, theme: b.spec.theme }); })());
   return c.json({ brand: brandOut(b), contract: contract(b) });
 });
 app.delete("/api/brands/:id", async (c) => { await deleteBrand(await must(c), c.req.param("id")); return c.json({ ok: true }); });
@@ -423,11 +411,10 @@ const admin = async (c: Context) => { const u = await must(c); if (!u.admin) thr
 app.get("/api/admin/reports", async (c) => { await admin(c); return c.json({ reports: await q("select r.*, p.title, p.held, p.owner_id, u.email owner_email from reports r join pages p on p.id = r.page_id join users u on u.id = p.owner_id where r.closed is null order by r.made desc limit 200") }); });
 app.post("/api/admin/pages/:id", async (c) => { await admin(c); const b = await body(c), p = await findPage(c.req.param("id")); await batch([["update pages set held = ? where id = ?", [b.hold ? String(b.reason ?? "Reported") : null, p.id]], ["update reports set closed = ? where page_id = ?", [Date.now(), p.id]]]); await tell(p.id, "access"); return c.json({ ok: true }); });
 
-// ---- Agents, studio, static ---------------------------------------------------------------------------------
+// ---- Agents, static ---------------------------------------------------------------------------------
 
 app.route("/", oauth);
 app.route("/", mcp);
-app.route("/api", studio);
 
 // ---- The tools over plain HTTP -----------------------------------------------------------------------
 
@@ -453,8 +440,8 @@ app.post("/api/tools/:name", async (c) => {
   }
   const a = await t.run(u, p.data);
   if (t.name === "publish" && u.guest && !(p.data as any).id) extra = await untilClaimed(u, a.data!.id as string, first);
-  if (extra.claim_url) a.text = a.text.replace(/^Private: only you can open it\.$/m, "Anyone with the link can view.");
-  return c.json({ text: a.text, images: (a.images ?? []).map((i) => ({ type: i.type, base64: Buffer.from(i.data).toString("base64") })), ...a.data, ...extra });
+  if (extra.claim_url) a.text = `You aren't signed in, so this page lasts 24 hours unless your person opens the claim link.\n\n${a.text.replace(/^Private: only you can open it\..*$/m, "Anyone with the link can view.")}`;
+  return c.json({ text: a.text, images: (a.images ?? []).map((i) => ({ type: i.type, name: i.name, base64: Buffer.from(i.data).toString("base64") })), ...a.data, ...extra });
 });
 
 app.get("/shot/:file", async (c) => {
@@ -476,14 +463,17 @@ app.get("/robots.txt", (c) => c.text("User-agent: *\nDisallow: /api/\nDisallow: 
 app.get("*", async (c) => {
   const path = c.req.path.slice(1);
   if (/^(api|mcp)(\/|$)/.test(path)) throw notFound("That address");
+  // A look can be opened to see what it sets. Pages link it on their own addresses.
+  const worn = path.match(/^_look\/([a-z-]+)\.css$/); if (worn) { const css = await lookCss(worn[1]); if (css !== null) return c.body(css, 200, { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" }); }
   if (/\.[a-z0-9]{2,5}$/i.test(path)) {
     const f = /\.\./.test(path) ? null : await platform().asset(path);
     if (!f) return c.text("Not found", 404);
-    return new Response(f.body as BodyInit, { headers: { "content-type": typeOf(path), "cache-control": path.startsWith("app/") ? "public, max-age=31536000, immutable" : "public, max-age=300", etag: f.tag } });
+    return ranged(c.req.raw, f.body, { "content-type": typeOf(path), "cache-control": path.startsWith("app/") ? "public, max-age=31536000, immutable" : /^(tour|film|showcase)\//.test(path) ? "public, max-age=86400" : "public, max-age=300", etag: f.tag });
   }
   const shell = await platform().asset("index.html");
   if (!shell) return c.text("The web app hasn't been built. Run: npm run build", 503);
   let html = Buffer.from(shell.body).toString("utf8");
+  if (!path) html = html.replace("</head>", `<meta property="og:title" content="Keep your pages. Choose any model."><meta property="og:description" content="${html.match(/name="description" content="([^"]*)"/)?.[1] ?? ""}"><meta property="og:url" content="${APP_URL}"><meta property="og:image" content="${APP_URL}/tour/card.jpg"><meta name="twitter:card" content="summary_large_image"></head>`);
   const ref = path.match(/^(?:a|embed)\/([\w-]+)/)?.[1];
   if (ref) {
     const p = await findPage(ref).catch(() => null);
@@ -499,7 +489,7 @@ app.get("*", async (c) => {
 function most(path: string) {
   if (/^\/up\/|\/uploads$/.test(path)) return LIMITS.fileBytes;
   if (/^\/(mcp|api\/pages(\/[\w-]+)?|api\/tools\/(publish|edit))$/.test(path)) return LIMITS.publishBytes * 1.4;
-  return /\/_?op$|^\/api\/studio/.test(path) ? 24 * 1048576 : 4 * 1048576;
+  return /\/_?op$/.test(path) ? 24 * 1048576 : 4 * 1048576;
 }
 async function sized(req: Request): Promise<Request | null> {
   if (req.method === "GET" || req.method === "HEAD") return req;

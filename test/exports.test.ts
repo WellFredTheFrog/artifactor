@@ -65,6 +65,39 @@ describe("exports", () => {
   });
 });
 
+const MCP = (id: string, more: object) => ada.api("/tools/export", { id, ...more });
+const size = (b: Uint8Array) => { const v = new DataView(b.buffer, b.byteOffset); return [v.getUint32(16), v.getUint32(20)]; };
+const file = async (text: string) => new Uint8Array(await (await fetch(text.match(/https?:\S+\/file\/\S+/)![0])).arrayBuffer());
+
+describe("a picture of one part", () => {
+  it("is one frame, one element, or exactly the size asked for, each under its own name", async () => {
+    const p = await ada.page(doc(`<af-canvas><h1>Two sizes</h1><af-frame name="Square" size="square"><div id="sq" style="height:100%;background:#0a7">One</div></af-frame><af-frame name="Card" size="card"><div style="height:100%;background:#c30">Two</div></af-frame></af-canvas>`, {}, `<script src="/_kit/canvas.js"></script>`), { title: "Launch" });
+    const [square, card, wide] = await Promise.all([MCP(p.id, { format: "png", frame: "Square" }), MCP(p.id, { format: "png", frame: "Card" }), MCP(p.id, { format: "png", width: 1200, height: 630 })]);
+    expect(size(await file(square.text))).toEqual([1080, 1080]);
+    expect(size(await file(card.text))).toEqual([1050, 600]);
+    expect(size(await file(wide.text))).toEqual([1200, 630]);
+    expect([square, card, wide].map((x) => x.text.match(/launch[\w-]*\.png/)?.[0])).toEqual(["launch-square.png", "launch-card.png", "launch-1200x630.png"]);
+    await expect(MCP(p.id, { format: "png", frame: "Story" })).rejects.toThrow(/no frame called .*Story.*Square, Card/);
+  });
+  it("is every frame at once, and one element inside a frame at its true size", async () => {
+    const ben = await r.as("ben@example.org"), p = await ben.page(doc(`<af-canvas><af-frame name="Square" size="square"><div id="sq" style="width:400px;height:300px;background:#0a7">One</div></af-frame><af-frame name="Card" size="card"><div style="height:100%;background:#c30">Two</div></af-frame></af-canvas>`, {}, `<script src="/_kit/canvas.js"></script>`), { title: "Launch" });
+    const [all, part] = await Promise.all([{ frame: "all" }, { selector: "#sq" }].map((more) => ben.api("/tools/export", { id: p.id, format: "png", ...more })));
+    expect(all.text).toMatch(/launch-square\.png/); expect(all.text).toMatch(/launch-card\.png/);
+    const [w, h] = size(await file(part.text)); expect(w / h).toBeCloseTo(4 / 3, 1); expect(w).toBeGreaterThanOrEqual(400);
+  });
+  it("keeps the look a frame wears, in a file with no server behind it", async () => {
+    const p = await ada.page(doc(`<af-canvas><af-frame name="A" look="herbarium" device="phone"><h2>Ferns</h2></af-frame></af-canvas>`, {}, `<link rel="stylesheet" href="/_look/wall-label.css"><script src="/_kit/canvas.js"></script>`));
+    const f = join(r.dir, "looks.html");
+    writeFileSync(f, (await get(p.id, "html")).body);
+    const ctx = await (await r.browser()).newContext({ offline: true }), tab = await ctx.newPage();
+    await tab.goto(pathToFileURL(f).href);
+    const bg = (sel: string) => tab.locator(sel).evaluate((e) => getComputedStyle(e).getPropertyValue("--bg").trim());
+    await expect.poll(() => bg("af-frame")).toBe("#eff6ea");
+    expect(await bg("body")).toBe("#ecebe8");
+    await ctx.close();
+  });
+});
+
 describe("a page written for Claude's artifacts", () => {
   it("runs unchanged: documents, queries, live updates, rooms, people and saved state", async () => {
     const p = await ada.page(doc(`<h1>Tasks</h1><ul></ul><p id="who"></p><p id="room"></p><p id="tx"></p><script type="module">

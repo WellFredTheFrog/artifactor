@@ -66,6 +66,10 @@ export const grantsOf = (id: string) => q<{ email: string; role: Role; made: num
 
 /** Who can open this page, in one sentence. */
 export async function audience(p: Page): Promise<string> {
+  const near = /^https?:\/\/(localhost|127\.|\[::1\]|[^/]*\.localhost)/.test(APP_URL) ? " This address only opens on the computer the server runs on, not on a phone or anyone else's machine." : "";
+  return (await opens(p)) + near;
+}
+async function opens(p: Page): Promise<string> {
   const g = await grantsOf(p.id);
   const named = g.length ? ` and ${g.length} ${g.length === 1 ? "person or group" : "people or groups"} by email` : "";
   const does: Record<string, string> = { viewer: "view", commenter: "comment", contributor: "add to it", editor: "edit it" };

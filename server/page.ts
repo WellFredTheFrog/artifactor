@@ -26,6 +26,13 @@ const Tweak = z.strictObject({
 });
 const Host = z.string().max(200).transform((s) => s.replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase())
   .refine((h) => /^(\*\.)?([a-z0-9-]+\.)+[a-z]{2,}$/.test(h) && !/(^|\.)(localhost|local|internal|lan|home|corp|arpa)$/.test(h), "must be a public hostname such as api.open-meteo.com");
+/** One thing a person's hand might do. Used by `look`, and by a page to say how its other screens are reached. */
+export const Step = z.object({
+  click: z.string().optional(), hover: z.string().optional(), type: z.object({ into: z.string(), text: z.string() }).optional(), press: z.string().optional().describe("A key, e.g. ArrowRight."), scroll: z.union([z.string(), z.number()]).optional(),
+  drag: z.object({ from: z.string(), to: z.string().describe('A target, or pixels: "120,-40".') }).optional(), hold: z.string().optional().describe("Press and keep pressing. As the last step, it is still held in the picture."), for: z.number().optional().describe("How long to hold, in milliseconds."),
+  reload: z.boolean().optional().describe("Load the page again, to check that what was entered is still there."), wait: z.number().optional().describe("Milliseconds."),
+});
+const SCREEN = 'should be JavaScript in a string, one step, or a list of either, e.g. [{"click": "Start"}, {"wait": 500}, "score = 90"]. A step is click, hover, type {into, text}, press, drag {from, to}, hold (with for), scroll, wait or reload';
 export const Manifest = z.strictObject({
   db: z.record(z.string().regex(/^(\*|[\w][\w\-./]{0,120})$/), Rule).optional(),
   connect: z.array(Host).max(12).optional(),
@@ -42,6 +49,8 @@ export const Manifest = z.strictObject({
   isolated: z.boolean().optional(),
   devices: z.array(z.enum(["camera", "microphone", "geolocation", "motion"])).optional(),
   theme: z.enum(["auto", "light", "dark"]).optional(),
+  /** Screens the check should also see: a name, and the JavaScript or the steps that lead there. */
+  screens: z.record(z.string().min(1).max(40), z.union([z.string().max(2000), Step.strict(), z.array(z.union([z.string().max(2000), Step.strict()])).max(12)])).refine((s) => Object.keys(s).length <= 6, "can name up to 6 screens").optional(),
 });
 export type Manifest = z.infer<typeof Manifest>;
 
@@ -58,7 +67,7 @@ export const textOf = (n: T.Node): string => ("value" in n && n.nodeName === "#t
 
 export interface PageInfo {
   title?: string; description?: string; manifest: Manifest; manifestSpan?: [number, number];
-  headAt: number; hasViewport: boolean; hasDoctype: boolean; usesClaude: boolean; kits: string[]; hosts: string[]; asksSecrets: boolean; emoji: number;
+  headAt: number; hasViewport: boolean; hasDoctype: boolean; usesClaude: boolean; look?: string; kits: string[]; hosts: string[]; asksSecrets: boolean; emoji: number;
 }
 
 export function readPage(html: string): PageInfo {
@@ -72,6 +81,7 @@ export function readPage(html: string): PageInfo {
     if (url && /^https?:\/\//i.test(url)) try { hosts.add(new URL(url).host); } catch {}
     const kit = url?.match(/^\/?_kit\/([a-z]+)\.js$/)?.[1];
     if (kit) kits.add(kit);
+    info.look ??= url?.match(/^\/?_look\/([a-z-]+)\.css$/)?.[1];
     if (el.tagName === "head" && loc?.startTag) info.headAt = loc.startTag.endOffset;
     if (el.tagName === "title" && !info.title && el.namespaceURI.endsWith("xhtml")) info.title = textOf(el).trim().slice(0, 200) || undefined;
     if (el.tagName === "meta" && attr(el, "name") === "viewport") info.hasViewport = true;
@@ -83,7 +93,7 @@ export function readPage(html: string): PageInfo {
       let json: unknown;
       try { json = JSON.parse(raw); } catch (e) { throw new Oops(422, "bad_manifest", `The page's <script id="${MANIFEST_ID}"> block isn't valid JSON: ${(e as Error).message}`); }
       const got = Manifest.safeParse(json);
-      if (!got.success) throw new Oops(422, "bad_manifest", `The page's <script id="${MANIFEST_ID}"> block has a problem: ${got.error.issues.map((i) => `${i.path.join(".") || "it"} ${i.message}`).join("; ")}`);
+      if (!got.success) throw new Oops(422, "bad_manifest", `The page's <script id="${MANIFEST_ID}"> block has a problem: ${[...new Set(got.error.issues.map((i) => (i.path[0] === "screens" && i.path[1] ? `screens.${String(i.path[1])} ${SCREEN}` : `${i.path.join(".") || "it"} ${i.message}`)))].join("; ")}`);
       info.manifest = got.data;
     }
   }

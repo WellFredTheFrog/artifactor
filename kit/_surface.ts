@@ -5,6 +5,7 @@ export class Surface {
   x = 0; y = 0; k = 1;
   private touches = new Map<number, { x: number; y: number }>();
   private gap = 0;
+  private from: { x: number; y: number } | null = null;
   panning = false;
   space = false;
   constructor(private host: HTMLElement, private world: HTMLElement, private moved: () => void, private canPan: (e: PointerEvent) => boolean, private lim: [number, number] = [0.08, 4]) {
@@ -20,7 +21,7 @@ export class Surface {
         this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.touches.size === 2) { const [a, b] = [...this.touches.values()]; this.gap = Math.hypot(a.x - b.x, a.y - b.y); this.panning = true; return; }
       }
-      if (e.button === 1 || this.space || canPan(e)) { this.panning = true; host.setPointerCapture(e.pointerId); host.style.cursor = "grabbing"; }
+      if (e.button === 1 || this.space || canPan(e)) { this.panning = true; this.from = { x: e.clientX, y: e.clientY }; }
     });
     host.addEventListener("pointermove", (e) => {
       const t = this.touches.get(e.pointerId);
@@ -33,9 +34,11 @@ export class Surface {
         this.gap = g;
         return;
       }
+      // Only a real drag takes hold of the pointer, so a click still reaches the button it was meant for.
+      if (this.panning && this.from) { if (Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) < 4) return; this.x += e.clientX - this.from.x - e.movementX; this.y += e.clientY - this.from.y - e.movementY; this.from = null; try { host.setPointerCapture(e.pointerId); } catch {} host.style.cursor = "grabbing"; }
       if (this.panning) { this.x += e.movementX; this.y += e.movementY; this.apply(); }
     });
-    const up = (e: PointerEvent) => { this.touches.delete(e.pointerId); if (!this.touches.size) { this.panning = false; host.style.cursor = ""; } };
+    const up = (e: PointerEvent) => { this.touches.delete(e.pointerId); if (!this.touches.size) { this.panning = false; this.from = null; host.style.cursor = ""; } };
     host.addEventListener("pointerup", up);
     host.addEventListener("pointercancel", up);
     addEventListener("keydown", (e) => { if (e.code === "Space" && !typing(e)) { this.space = true; host.style.cursor = "grab"; e.preventDefault(); } });

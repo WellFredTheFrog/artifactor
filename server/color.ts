@@ -74,3 +74,32 @@ export function readable(c: Rgb, bg: Rgb, target: number): Rgb {
   return dir < 0 ? [0, 0, 0] : [1, 1, 1];
 }
 export const mix = (a: Rgb, b: Rgb, t: number): Rgb => { const x = toLab(a), y = toLab(b), m = x.map((v, i) => v + (y[i] - v) * t); return fromLch([m[0], Math.hypot(m[1], m[2]), ((Math.atan2(m[2], m[1]) * 180) / Math.PI + 360) % 360]); };
+
+/** Roughly what a colour looks like to someone who can't tell red from green. */
+const dull = (c: Rgb): Rgb => { const [r, g, b] = c; return [0.367 * r + 0.861 * g - 0.228 * b, 0.28 * r + 0.673 * g + 0.047 * b, -0.012 * r + 0.043 * g + 0.969 * b].map((v) => clamp(v)) as Rgb; };
+const apart = (a: Rgb, b: Rgb) => Math.min(distance(a, b), distance(dull(a), dull(b)) * 1.35);
+/**
+ * Data colours that belong together: the ones given come first, and the rest are as strong as those
+ * are, clear of the page behind them, and each as different as possible from all before it.
+ */
+export function family(given: Rgb[], bg: Rgb, n = 8): Rgb[] {
+  const out = given.slice(0, n), pale = toLch(bg)[0] > 0.6, strong = out.map((c) => toLch(c)[1]).filter((c) => c > 0.05);
+  const c = Math.min(0.175, Math.max(0.105, strong.length ? strong.reduce((a, b) => a + b, 0) / strong.length : 0.14));
+  const pool: Rgb[] = [];
+  for (let h = 8; h < 368; h += 12) for (const l of pale ? [0.45, 0.58, 0.68] : [0.6, 0.71, 0.82]) {
+    // Dark yellow is mud and lime is loud next to anything: those parts of the wheel sit out.
+    if (h > 98 && h < 146) continue;
+    if (h > 74 && h <= 98 && l < (pale ? 0.66 : 0.78)) continue;
+    const x = fromLch([l, c, h]); if (contrast(x, bg) >= (h > 48 && h < 132 ? 2.2 : 2.9)) pool.push(x);
+  }
+  while (out.length < n && pool.length) { let best = 0, far = -1; pool.forEach((p, i) => { const d = Math.min(1, ...out.map((o) => apart(o, p))); if (d > far) { far = d; best = i; } }); out.push(pool.splice(best, 1)[0]); }
+  return out;
+}
+/** A deep, full ground in the colour of the page: for one big area, with light words on it. */
+export function depth(accent: Rgb, ink: Rgb, bg: Rgb): Rgb {
+  const [, c, h] = toLch(accent), dark = toLch(ink)[0] < toLch(bg)[0] ? ink : bg, [dl, dc, dh] = toLch(dark);
+  // A neutral page has a neutral band; otherwise it's the accent's hue, or the ink's if that has one.
+  if (c < 0.04) return fromLch([Math.max(0.2, Math.min(dl, 0.3)), dc, dh]);
+  const own = dc > 0.045 ? dh : h; return fromLch([pale(bg) ? 0.33 : 0.27, Math.min(0.13, Math.max(0.06, c * 0.7)), own]);
+}
+const pale = (c: Rgb) => toLch(c)[0] > 0.6;

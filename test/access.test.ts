@@ -122,6 +122,8 @@ describe("the wall between pages and the service", () => {
     // Two writes, one of them not allowed: neither happens.
     expect((await c.ask("db.write", { writes: [{ op: "add", collection: "votes", data: { pick: "green" } }, { op: "remove", collection: "votes", id: ben.user.id }] })).ok).toBe(0);
     expect((await c.ask("db.query", { collection: "votes" })).r).toEqual([]);
+    // Whoever runs the page reads every answer: that's what they were collected for.
+    const a = await line(ada); expect((await a.ask("db.query", { collection: "votes" })).r.map((x: any) => (x.data ?? x).pick)).toEqual(["red"]); a.end();
     b.end(); c.end();
   });
   it("keeps a read-only token from changing anything", async () => {
